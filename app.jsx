@@ -64,7 +64,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v60-econ18";
+const APP_VERSION = "v61-econ19";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -96,7 +96,7 @@ function saldoDeuda(dd, mes) {
   return Math.max(0, S - cuota * t);
 }
 const VACIO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded: false, bancos: [], inversiones: [], ingresos: [], objetivos: [], fijos: [], variables: [], anuales: [], inmuebles: [], deudas: [], presupuestos: [], puntuales: {}, ingresosMes: {}, provisionPagos: {}, provisionExtra: {}, provisionExtra: {}, cerrados: [],
-  criterios: { mesesEmergencia: 6, fondoRedondeo: 100, fondoBanco: null, proMesLimite: 10, proRedondeo: 50, proBolsa: null, proExtraPct: 0, pagasExtra: [], bancoNomina: null, autoAnual: false, autoAnualBanco: null, presImprevistos: 10, presRedondeo: 50 } };
+  criterios: { mesesEmergencia: 6, fondoIncrPct: 0, fondoRedondeo: 100, fondoBanco: null, proMesLimite: 10, proRedondeo: 50, proBolsa: null, proExtraPct: 0, pagasExtra: [], bancoNomina: null, autoAnual: false, autoAnualBanco: null, presImprevistos: 10, presRedondeo: 50 } };
 
 const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded: true, cerrados: [],
   inmuebles: [{ id: "in1", nombre: "Vivienda", valor: 145000 }],
@@ -122,7 +122,7 @@ const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded:
     { id: "c1", nombre: "Coche", conceptos: [{ id: "x1", nombre: "Seguro coche", importe: 480, pagos: [{ id: "p1", mes: 2, importe: 480 }] }, { id: "x2", nombre: "ITV", importe: 45, pagos: [] }] },
     { id: "c2", nombre: "Hogar", conceptos: [{ id: "x3", nombre: "IBI", importe: 350, pagos: [] }, { id: "x4", nombre: "Seguro hogar", importe: 220, pagos: [{ id: "p2", mes: 1, importe: 220 }] }] },
   ],
-  criterios: { mesesEmergencia: 6, fondoRedondeo: 100, fondoBanco: "b1", proMesLimite: 10, proRedondeo: 50, proBolsa: "r2", proExtraPct: 42.86, pagasExtra: [{ id: "pe1", nombre: "Extra verano", mes: 6, bruto: 1400 }, { id: "pe2", nombre: "Extra Navidad", mes: 11, bruto: 1400 }], bancoNomina: "b1", autoAnual: true, autoAnualBanco: "b1", presImprevistos: 10, presRedondeo: 50 } };
+  criterios: { mesesEmergencia: 6, fondoIncrPct: 10, fondoRedondeo: 100, fondoBanco: "b1", proMesLimite: 10, proRedondeo: 50, proBolsa: "r2", proExtraPct: 42.86, pagasExtra: [{ id: "pe1", nombre: "Extra verano", mes: 6, bruto: 1400 }, { id: "pe2", nombre: "Extra Navidad", mes: 11, bruto: 1400 }], bancoNomina: "b1", autoAnual: true, autoAnualBanco: "b1", presImprevistos: 10, presRedondeo: 50 } };
 
 function Campo({ value, onChange, sufijo, ancho, alinear = "right", ph }) {
   return (
@@ -302,7 +302,8 @@ function App() {
   const totFijosManual = d.fijos.reduce((a, g) => a + n(g.importe), 0);
   // El fondo de emergencia se calcula SOLO con los gastos fijos reales (sin objetivos ni provisión de anuales),
   // por un margen de meses y con un redondeo, ambos en Criterios.
-  const fondoEmergencia = red(n(d.criterios.mesesEmergencia) * totFijosManual, n(d.criterios.fondoRedondeo));
+  const fijosConIncr = totFijosManual * (1 + n(d.criterios.fondoIncrPct) / 100);
+  const fondoEmergencia = red(n(d.criterios.mesesEmergencia) * fijosConIncr, n(d.criterios.fondoRedondeo));
   // Bolsa automática del fondo de emergencia en el banco elegido (informativa: el fondo ya se descuenta aparte del disponible global)
   const bolsaFondo = bancoExiste(d.criterios.fondoBanco) ? [{ id: "fondo-auto", nombre: "Fondo de emergencia", importe: fondoEmergencia, banco: d.criterios.fondoBanco, esFondo: true }] : [];
   const bolsasAuto = [...bolsasObjetivo, ...bolsaFondo];
@@ -807,8 +808,9 @@ function App() {
               </CritCard>
               <CritCard id="crit-fon" icon="shield" titulo="Fondo de emergencia" afecta="Resumen · Bancos" desc="Colchón sobre tus gastos fijos (sin ahorro ni anuales)" abierto={!!abiertos.critFon} onTog={() => tog("critFon")}>
                 <CritFila titulo="Margen (meses de fijos)" desc="Cuántos meses de gastos fijos reservas"><Campo value={d.criterios.mesesEmergencia} sufijo="meses" ancho={110} onChange={(v) => upd((c) => { c.criterios.mesesEmergencia = numf(v); })} /></CritFila>
+                <CritFila titulo="Incremento de fijos" desc="Margen por si los gastos fijos suben"><Campo value={d.criterios.fondoIncrPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.fondoIncrPct = numf(v); })} /></CritFila>
                 <CritFila titulo="Redondeo" desc="Redondea el fondo hacia arriba"><Campo value={d.criterios.fondoRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.fondoRedondeo = numf(v); })} /></CritFila>
-                <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, margin: "2px 0 8px" }}>{d.criterios.mesesEmergencia} × {eur(totFijosManual)} fijos → <span style={{ color: T.warn }}>{eur(fondoEmergencia)}</span></div>
+                <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, margin: "2px 0 8px", lineHeight: 1.5 }}>{d.criterios.mesesEmergencia} × {eur(totFijosManual)}{n(d.criterios.fondoIncrPct) > 0 ? ` +${n(d.criterios.fondoIncrPct)}%` : ""} fijos → <span style={{ color: T.warn }}>{eur(fondoEmergencia)}</span></div>
                 <CritFila titulo="Bolsa automática en" desc="Crea la bolsa del fondo en ese banco"><Sel value={bancoExiste(d.criterios.fondoBanco) ? d.criterios.fondoBanco : ""} onChange={(v) => upd((c) => { c.criterios.fondoBanco = v || null; })} opciones={bancoOptsN} /></CritFila>
               </CritCard>
               <CritCard id="crit-anu" icon="anual" titulo="Gastos anuales · prorrateo" afecta="Mes · Gastos" desc="Cuánto apartar cada mes para cubrir los anuales pendientes" abierto={!!abiertos.critAnu} onTog={() => tog("critAnu")}>

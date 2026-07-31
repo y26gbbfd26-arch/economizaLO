@@ -64,7 +64,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v59-econ17";
+const APP_VERSION = "v60-econ18";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -95,8 +95,8 @@ function saldoDeuda(dd, mes) {
   if (i > 0) { const f = Math.pow(1 + i, t); return Math.max(0, S * f - cuota * ((f - 1) / i)); }
   return Math.max(0, S - cuota * t);
 }
-const VACIO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded: false, bancos: [], inversiones: [], ingresos: [], objetivos: [], fijos: [], variables: [], anuales: [], inmuebles: [], deudas: [], presupuestos: [], puntuales: {}, ingresosMes: {}, provisionPagos: {}, cerrados: [],
-  criterios: { mesesEmergencia: 6, fondoBanco: null, proMesLimite: 10, proRedondeo: 50, proBolsa: null, proExtraPct: 0, bancoNomina: null, autoAnual: false, autoAnualBanco: null, presImprevistos: 10, presRedondeo: 50 } };
+const VACIO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded: false, bancos: [], inversiones: [], ingresos: [], objetivos: [], fijos: [], variables: [], anuales: [], inmuebles: [], deudas: [], presupuestos: [], puntuales: {}, ingresosMes: {}, provisionPagos: {}, provisionExtra: {}, provisionExtra: {}, cerrados: [],
+  criterios: { mesesEmergencia: 6, fondoRedondeo: 100, fondoBanco: null, proMesLimite: 10, proRedondeo: 50, proBolsa: null, proExtraPct: 0, pagasExtra: [], bancoNomina: null, autoAnual: false, autoAnualBanco: null, presImprevistos: 10, presRedondeo: 50 } };
 
 const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded: true, cerrados: [],
   inmuebles: [{ id: "in1", nombre: "Vivienda", valor: 145000 }],
@@ -122,7 +122,7 @@ const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded:
     { id: "c1", nombre: "Coche", conceptos: [{ id: "x1", nombre: "Seguro coche", importe: 480, pagos: [{ id: "p1", mes: 2, importe: 480 }] }, { id: "x2", nombre: "ITV", importe: 45, pagos: [] }] },
     { id: "c2", nombre: "Hogar", conceptos: [{ id: "x3", nombre: "IBI", importe: 350, pagos: [] }, { id: "x4", nombre: "Seguro hogar", importe: 220, pagos: [{ id: "p2", mes: 1, importe: 220 }] }] },
   ],
-  criterios: { mesesEmergencia: 6, fondoBanco: "b1", proMesLimite: 10, proRedondeo: 50, proBolsa: "r2", proExtraPct: 42.86, bancoNomina: "b1", autoAnual: true, autoAnualBanco: "b1", presImprevistos: 10, presRedondeo: 50 } };
+  criterios: { mesesEmergencia: 6, fondoRedondeo: 100, fondoBanco: "b1", proMesLimite: 10, proRedondeo: 50, proBolsa: "r2", proExtraPct: 42.86, pagasExtra: [{ id: "pe1", nombre: "Extra verano", mes: 6, bruto: 1400 }, { id: "pe2", nombre: "Extra Navidad", mes: 11, bruto: 1400 }], bancoNomina: "b1", autoAnual: true, autoAnualBanco: "b1", presImprevistos: 10, presRedondeo: 50 } };
 
 function Campo({ value, onChange, sufijo, ancho, alinear = "right", ph }) {
   return (
@@ -266,8 +266,16 @@ function App() {
   const todasBolsas = d.bancos.flatMap((b) => b.reservas.map((r) => ({ id: r.id, importe: n(r.importe), label: `${b.nombre} · ${r.nombre || "bolsa"}` })));
   const bolsaSel = todasBolsas.find((x) => x.id === d.criterios.proBolsa);
   const reservaBolsa = bolsaSel ? bolsaSel.importe : 0;
-  const extraFactor = n(nominaRef) * (n(d.criterios.proExtraPct) / 100);
-  const apartarAnual = red(Math.max(0, anualPendiente - reservaBolsa - extraFactor) / mesesRest, n(d.criterios.proRedondeo));
+  // Pagas extra: cada una aporta un % a la reserva de anuales. Las FUTURAS (aún no aportadas) reducen lo que hay que apartar cada mes.
+  const anioAct = anioDe(d.mes);
+  const pagasExtra = d.criterios.pagasExtra || [];
+  const aporteExtra = (pe) => n(pe.bruto) * (n(d.criterios.proExtraPct) / 100);
+  const claveExtra = (pe, anio) => pe.id + "@" + anio;
+  const extraHecha = (pe) => (d.provisionExtra || {})[claveExtra(pe, anioAct)] != null;
+  const mesAbsPaga = (pe) => anioAct * 12 + (((n(pe.mes) % 12) + 12) % 12);
+  const extrasFuturas = pagasExtra.filter((pe) => !extraHecha(pe) && mesAbsPaga(pe) >= d.mes).reduce((a, pe) => a + aporteExtra(pe), 0);
+  const extraFactor = extrasFuturas; // compat con textos existentes
+  const apartarAnual = red(Math.max(0, anualPendiente - reservaBolsa - extrasFuturas) / mesesRest, n(d.criterios.proRedondeo));
 
   const cuotaObj = (o) => Math.max(0, (n(o.meta) - n(o.ahorrado))) / Math.max(1, n(o.meses));
   const cuotaObjRed = (o) => red(cuotaObj(o), 50);
@@ -291,8 +299,10 @@ function App() {
   const calcInv = (i) => i.soloPos ? { invertido: n(i.valor), valor: n(i.valor) } : TIPOS_UNIDADES.includes(i.tipo) ? { invertido: n(i.cantidad) * n(i.precioMedio), valor: n(i.cantidad) * n(i.precioActual) } : { invertido: n(i.invertido), valor: n(i.valor) };
   const invInvertido = d.inversiones.reduce((a, i) => a + calcInv(i).invertido, 0);
   const invValor = d.inversiones.reduce((a, i) => a + calcInv(i).valor, 0);
-  // El fondo de emergencia se calcula a partir de los gastos fijos (que incluyen el ahorro automatizado)
-  const fondoEmergencia = n(d.criterios.mesesEmergencia) * totFijos;
+  const totFijosManual = d.fijos.reduce((a, g) => a + n(g.importe), 0);
+  // El fondo de emergencia se calcula SOLO con los gastos fijos reales (sin objetivos ni provisión de anuales),
+  // por un margen de meses y con un redondeo, ambos en Criterios.
+  const fondoEmergencia = red(n(d.criterios.mesesEmergencia) * totFijosManual, n(d.criterios.fondoRedondeo));
   // Bolsa automática del fondo de emergencia en el banco elegido (informativa: el fondo ya se descuenta aparte del disponible global)
   const bolsaFondo = bancoExiste(d.criterios.fondoBanco) ? [{ id: "fondo-auto", nombre: "Fondo de emergencia", importe: fondoEmergencia, banco: d.criterios.fondoBanco, esFondo: true }] : [];
   const bolsasAuto = [...bolsasObjetivo, ...bolsaFondo];
@@ -795,17 +805,33 @@ function App() {
               <CritCard id="crit-nom" icon="ingreso" titulo="Nómina y reparto" afecta="Mes" desc="En qué banco cobras: de ahí salen las transferencias del mes" abierto={!!abiertos.critNom} onTog={() => tog("critNom")}>
                 <CritFila titulo="Nómina entra en" desc="Banco donde cobras"><Sel value={d.criterios.bancoNomina} onChange={(v) => upd((c) => { c.criterios.bancoNomina = v || null; })} opciones={bancoOptsN} /></CritFila>
               </CritCard>
-              <CritCard id="crit-fon" icon="shield" titulo="Fondo de emergencia" afecta="Resumen · Bancos" desc="Colchón en meses de gastos fijos que no cuenta como disponible" abierto={!!abiertos.critFon} onTog={() => tog("critFon")}>
-                <CritFila titulo="Meses de gastos fijos" desc="Cuántos meses reservas"><Campo value={d.criterios.mesesEmergencia} sufijo="meses" ancho={110} onChange={(v) => upd((c) => { c.criterios.mesesEmergencia = numf(v); })} /></CritFila>
-                <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, margin: "2px 0 8px" }}>{d.criterios.mesesEmergencia} × {eur(totFijos)} fijos = <span style={{ color: T.warn }}>{eur(fondoEmergencia)}</span></div>
+              <CritCard id="crit-fon" icon="shield" titulo="Fondo de emergencia" afecta="Resumen · Bancos" desc="Colchón sobre tus gastos fijos (sin ahorro ni anuales)" abierto={!!abiertos.critFon} onTog={() => tog("critFon")}>
+                <CritFila titulo="Margen (meses de fijos)" desc="Cuántos meses de gastos fijos reservas"><Campo value={d.criterios.mesesEmergencia} sufijo="meses" ancho={110} onChange={(v) => upd((c) => { c.criterios.mesesEmergencia = numf(v); })} /></CritFila>
+                <CritFila titulo="Redondeo" desc="Redondea el fondo hacia arriba"><Campo value={d.criterios.fondoRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.fondoRedondeo = numf(v); })} /></CritFila>
+                <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, margin: "2px 0 8px" }}>{d.criterios.mesesEmergencia} × {eur(totFijosManual)} fijos → <span style={{ color: T.warn }}>{eur(fondoEmergencia)}</span></div>
                 <CritFila titulo="Bolsa automática en" desc="Crea la bolsa del fondo en ese banco"><Sel value={bancoExiste(d.criterios.fondoBanco) ? d.criterios.fondoBanco : ""} onChange={(v) => upd((c) => { c.criterios.fondoBanco = v || null; })} opciones={bancoOptsN} /></CritFila>
               </CritCard>
               <CritCard id="crit-anu" icon="anual" titulo="Gastos anuales · prorrateo" afecta="Mes · Gastos" desc="Cuánto apartar cada mes para cubrir los anuales pendientes" abierto={!!abiertos.critAnu} onTog={() => tog("critAnu")}>
                 <CritFila titulo="Aportar hasta" desc="Último mes en que apartas"><Sel value={d.criterios.proMesLimite} onChange={(v) => upd((c) => { c.criterios.proMesLimite = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} /></CritFila>
                 <CritFila titulo="Redondeo" desc="Redondea la aportación"><Campo value={d.criterios.proRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.proRedondeo = numf(v); })} /></CritFila>
                 <CritFila titulo="Bolsa de reserva" desc="Su saldo ya apartado se descuenta"><Sel value={d.criterios.proBolsa || ""} onChange={(v) => upd((c) => { c.criterios.proBolsa = v || null; })} ancho={190} opciones={[{ v: "", l: "Ninguna" }, ...todasBolsas.map((x) => ({ v: x.id, l: `${x.label} (${eur(x.importe)})` }))]} /></CritFila>
-                <CritFila titulo="% de la paga extra" desc="Parte del extra que ya irá a anuales"><Campo value={d.criterios.proExtraPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.proExtraPct = numf(v); })} /></CritFila>
-                <div style={{ fontFamily: T.mono, fontSize: 10, color: T.dim, margin: "2px 0 12px", lineHeight: 1.5 }}>({eur(anualPendiente)} − {eur(reservaBolsa)} bolsa{n(d.criterios.proExtraPct) > 0 ? ` − ${eur(extraFactor)} extra` : ""}) ÷ {mesesRest} → <span style={{ color: T.accent }}>{eur(apartarAnual)}/mes</span></div>
+                <CritFila titulo="% de cada paga extra" desc="Parte de cada extra que va a la reserva"><Campo value={d.criterios.proExtraPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.proExtraPct = numf(v); })} /></CritFila>
+                <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.04em", margin: "8px 0 6px" }}>Pagas extra</div>
+                {pagasExtra.map((pe) => (
+                  <div key={pe.id} style={{ background: T.surface, borderRadius: 9, padding: "8px 9px", marginBottom: 6, border: `1px solid ${T.line}` }}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+                      <Campo value={pe.nombre} alinear="left" ph="p. ej. Extra verano" onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).nombre = v; })} />
+                      <Del s={26} onClick={() => upd((c) => { c.criterios.pagasExtra = c.criterios.pagasExtra.filter((y) => y.id !== pe.id); })} />
+                    </div>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Mes</div><Sel value={((n(pe.mes) % 12) + 12) % 12} onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).mes = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} ancho="100%" /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Bruto</div><Campo value={pe.bruto} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).bruto = v; })} /></div>
+                      <div style={{ textAlign: "right", minWidth: 66 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Aporta</div><div style={{ fontFamily: T.mono, fontSize: 12, fontWeight: 600, color: T.accent }}>{eur(aporteExtra(pe))}</div></div>
+                    </div>
+                  </div>
+                ))}
+                <button onClick={() => upd((c) => { c.criterios.pagasExtra = c.criterios.pagasExtra || []; c.criterios.pagasExtra.push({ id: uid(), nombre: "", mes: mesAnioActual, bruto: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "2px 0 8px" }}>+ paga extra</button>
+                <div style={{ fontFamily: T.mono, fontSize: 10, color: T.dim, margin: "2px 0 12px", lineHeight: 1.5 }}>({eur(anualPendiente)} − {eur(reservaBolsa)} bolsa{extrasFuturas > 0 ? ` − ${eur(extrasFuturas)} extras futuras` : ""}) ÷ {mesesRest} → <span style={{ color: T.accent }}>{eur(apartarAnual)}/mes</span></div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0" }}><div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 13, color: T.text, fontWeight: 600 }}>Apartar anuales solo</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Crea un gasto fijo mensual con la provisión</div></div><Toggle on={d.criterios.autoAnual} onClick={() => upd((c) => { c.criterios.autoAnual = !c.criterios.autoAnual; })} /></div>
                 {d.criterios.autoAnual && <CritFila titulo="→ a qué banco" desc={`${eur(apartarAnual)}/mes`}><Sel value={bancoAnualOk ? d.criterios.autoAnualBanco : ""} onChange={(v) => upd((c) => { c.criterios.autoAnualBanco = v || null; })} opciones={bancoOptsN} /></CritFila>}
                 {d.criterios.autoAnual && !bancoAnualOk && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, padding: "2px 0 6px" }}>Elige a qué banco va la provisión para que se cree el gasto fijo.</div>}
@@ -858,6 +884,11 @@ function VistaMes({ d, upd, n, ingresoMes, apartarAnual, fijosEfectivos, nombreB
   const ingresoTotalMes = ingresoMes + totalExtraMes;
   const pagadoDe = (x) => x.pagos.reduce((a, p) => a + n(p.importe), 0);
   const anualesPagadosMes = d.anuales.reduce((a, c) => a + c.conceptos.reduce((s, x) => s + x.pagos.filter((p) => p.mes === d.mes).reduce((q, p) => q + n(p.importe), 0), 0), 0);
+  // Pagas extra que caen en este mes (aportaciones extraordinarias a la reserva de anuales)
+  const anioAct = anioDe(d.mes);
+  const pagasExtraMes = (d.criterios.pagasExtra || []).filter((pe) => anioAct * 12 + (((n(pe.mes) % 12) + 12) % 12) === d.mes);
+  const aporteExtra = (pe) => n(pe.bruto) * (n(d.criterios.proExtraPct) / 100);
+  const extraHecha = (pe) => (d.provisionExtra || {})[pe.id + "@" + anioAct] != null;
   // Plan congelado al cerrar el mes anterior: sus cifras mandan sobre las vivas en el ahorro automático de este mes
   const plan = d.plan && d.plan.mes === d.mes ? d.plan : null;
   const conPlan = (g) => {
@@ -879,6 +910,19 @@ function VistaMes({ d, upd, n, ingresoMes, apartarAnual, fijosEfectivos, nombreB
   const pagadoMes = pagados.reduce((a, g) => a + n(g.importe), 0);
   const margen = ingresoTotalMes - totalGastosMes - totalPuntuales;
   const togglePago = (id, tipo) => { if (soloLectura) return; upd((c) => {
+    if (String(id).startsWith("extra-")) {
+      const peId = String(id).slice(6);
+      const pe = (c.criterios.pagasExtra || []).find((p) => p.id === peId);
+      if (!pe) return;
+      const clave = peId + "@" + anioDe(c.mes);
+      const aporte = numf(pe.bruto) * (numf(c.criterios.proExtraPct) / 100);
+      c.provisionExtra = c.provisionExtra || {};
+      const bolsaId = c.criterios.proBolsa;
+      const aplica = (delta) => { if (!bolsaId) return; c.bancos.forEach((b) => { const r = (b.reservas || []).find((x) => x.id === bolsaId); if (r) r.importe = Math.max(0, numf(r.importe) + delta); }); };
+      if (c.provisionExtra[clave] != null) { aplica(-numf(c.provisionExtra[clave])); delete c.provisionExtra[clave]; }
+      else { c.provisionExtra[clave] = aporte; aplica(aporte); }
+      return;
+    }
     if (id === "anual-auto") {
       const imp = numf(plan && plan.apartarAnual != null ? plan.apartarAnual : apartarAnual);
       c.provisionPagos = c.provisionPagos || {};
@@ -961,6 +1005,22 @@ function VistaMes({ d, upd, n, ingresoMes, apartarAnual, fijosEfectivos, nombreB
         })}
         <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 8 }}>Marcar una cuota "auto" de objetivo suma a su ahorrado; la provisión de anuales suma a su bolsa (si la hay en Criterios).</div>
       </Seccion>
+
+      {pagasExtraMes.length > 0 && (
+        <Seccion icon="ingreso" titulo={`Paga extra de ${mesNom(d.mes)}`} extra={eur(pagasExtraMes.reduce((a, pe) => a + (extraHecha(pe) ? aporteExtra(pe) : 0), 0)) + " aportado"} abierto={abierto("ext")} onTog={() => togL("ext")}>
+          <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10, lineHeight: 1.45 }}>Cuando cobres la extra, marca su aportación: se suma a tu bolsa de reserva{d.criterios.proBolsa ? "" : " (elige antes la bolsa en Criterios → prorrateo)"} y el prorrateo mensual se recalcula.</div>
+          {pagasExtraMes.map((pe) => {
+            const hecha = extraHecha(pe);
+            return (
+              <div key={pe.id} onClick={() => togglePago("extra-" + pe.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: `1px solid ${T.line}`, cursor: soloLectura ? "default" : "pointer", opacity: soloLectura ? 0.75 : 1 }}>
+                <div style={{ width: 22, height: 22, borderRadius: 7, border: `1.5px solid ${hecha ? T.accent : T.border}`, background: hecha ? T.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{hecha && <Icon n="check" s={13} c="#fff" sw={2.5} />}</div>
+                <span style={{ flex: 1, fontFamily: T.ui, fontSize: 13, color: hecha ? T.dim : T.text, textDecoration: hecha ? "line-through" : "none" }}>{pe.nombre || "Paga extra"} <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim }}>· {eur(pe.bruto)} × {n(d.criterios.proExtraPct)}%</span></span>
+                <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 700, color: hecha ? T.dim : T.accent, width: 66, textAlign: "right" }}>{eur(aporteExtra(pe))}</span>
+              </div>
+            );
+          })}
+        </Seccion>
+      )}
 
       {d.anuales.length > 0 && (
         <Seccion icon="anual" titulo={`Anuales de ${mesNom(d.mes)}`} extra={`${eur(anualesPagadosMes)} pagado`} abierto={abierto("anu")} onTog={() => togL("anu")}>

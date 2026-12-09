@@ -1,27 +1,30 @@
 const { useState, useEffect, useRef } = React;
 
 // ============================================================
-//  economízalo · PROTOTIPO v4  (tema blanco)
-//  Datos (base) · Mes (seguimiento) · Resumen (derivado)
-//  Empieza de cero · Tutorial · Reparto por banco · Cierre de mes
+//  economízalo · dos zonas: Tu dinero (datos) · Simular (plan anual e ingreso extra)
 // ============================================================
 
-// Tema reactivo: oscuro premium (brand economizaLO) y claro cálido, según el sistema.
+// Tema reactivo según el sistema: textos cocoa, acento verde bosque.
+// Series de gráficos validadas (CVD y contraste) en ambos modos: cocoa · azul · ocre · verde · ciruela.
 const TEMA_OSCURO = {
-  bg: "#0A1410", panel: "#102019",
-  surface: "#15281F", surface2: "#1C3527",
-  border: "rgba(149,213,178,0.12)", line: "rgba(149,213,178,0.08)",
-  text: "#EAF3EC", mid: "#B7D4C0", dim: "#6E8B7A",
-  accent: "#74C69D", accentSoft: "#95D5B2", warn: "#E8A838", neg: "#E8765A",
-  shadow: "0 18px 50px rgba(0,0,0,0.35)",
+  bg: "#15100D", panel: "#1C1612",
+  surface: "#241D18", surface2: "#2E2620",
+  border: "rgba(232,214,196,0.11)", line: "rgba(232,214,196,0.07)",
+  text: "#F2E9DF", mid: "#CDB8A3", dim: "#8F7B6A",
+  accent: "#7DB892", accentSoft: "#A6CDB0", warn: "#D6A453", neg: "#D4806A",
+  onAccent: "#15100D",
+  shadow: "0 10px 30px rgba(0,0,0,0.28)",
+  sCocoa: "#C47F4E", sAzul: "#4D8DE0", sOcre: "#C28A26", sVerde: "#35A472", sCiruela: "#A587D8",
 };
 const TEMA_CLARO = {
-  bg: "#F6F4F1", panel: "#FFFFFF",
-  surface: "#FFFFFF", surface2: "#F1F3EF",
-  border: "rgba(45,74,30,0.16)", line: "rgba(45,74,30,0.09)",
-  text: "#1A1A18", mid: "#4C4C40", dim: "#8A8775",
-  accent: "#2D5E3F", accentSoft: "#6A994E", warn: "#B8860B", neg: "#C0573E",
-  shadow: "0 1px 3px rgba(20,30,15,0.06), 0 1px 2px rgba(20,30,15,0.04)",
+  bg: "#F3EEE8", panel: "#FFFDFA",
+  surface: "#FAF6F1", surface2: "#EFE7DE",
+  border: "rgba(94,70,54,0.14)", line: "rgba(94,70,54,0.08)",
+  text: "#2A1E17", mid: "#5E4636", dim: "#9A8473",
+  accent: "#2F6B4A", accentSoft: "#6F9A7E", warn: "#B07D24", neg: "#A9503A",
+  onAccent: "#FFFDFA",
+  shadow: "0 1px 2px rgba(60,40,28,0.05), 0 6px 18px rgba(60,40,28,0.05)",
+  sCocoa: "#9A5B30", sAzul: "#3F76B0", sOcre: "#D0962A", sVerde: "#2E8050", sCiruela: "#8A5AAE",
 };
 const FUENTES = { serif: "'DM Serif Display', Georgia, serif", ui: "'Inter', system-ui, sans-serif", mono: "'JetBrains Mono', monospace" };
 const prefiereOscuro = () => { try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
@@ -76,7 +79,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v62-econ20";
+const APP_VERSION = "v63-econ21";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -116,7 +119,7 @@ const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded:
   presupuestos: [{ id: "pr1", nombre: "Terraza", articulos: [{ id: "ar1", nombre: "Sofá exterior", uds: 1, precio: 650 }, { id: "ar2", nombre: "Mesa", uds: 1, precio: 180 }], imprevistos: 10, incorporado: false }],
   puntuales: {},
   bancos: [
-    { id: "b1", nombre: "BBVA", saldo: 8200, compartida: false, reservas: [{ id: "r1", nombre: "Fondo emergencia", importe: 3000 }, { id: "r2", nombre: "Anuales apartados", importe: 1200 }] },
+    { id: "b1", nombre: "BBVA", saldo: 8200, compartida: false, reservas: [{ id: "r2", nombre: "Anuales apartados", importe: 1200 }] },
     { id: "b2", nombre: "MyInvestor", saldo: 4500, compartida: false, reservas: [] },
     { id: "b3", nombre: "Cuenta común", saldo: 2000, compartida: true, reservas: [] },
   ],
@@ -138,7 +141,7 @@ const EJEMPLO = { mes: nuevoMes(), mesActivo: nuevoMes(), plan: null, onboarded:
 
 function Campo({ value, onChange, sufijo, ancho, alinear = "right", ph }) {
   return (
-    <div style={{ display: "inline-flex", alignItems: "center", gap: 3, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 9px", width: ancho, boxSizing: "border-box" }}>
+    <div style={{ display: "inline-flex", alignItems: "center", gap: 3, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 10, padding: "7px 10px", width: ancho, boxSizing: "border-box" }}>
       <input value={value} placeholder={ph} onChange={(e) => onChange(e.target.value)} inputMode={sufijo ? "decimal" : undefined}
         style={{ background: "transparent", border: "none", outline: "none", width: "100%", color: T.text, fontFamily: sufijo ? T.mono : T.ui, fontSize: 13, textAlign: alinear }} />
       {sufijo && <span style={{ color: T.dim, fontFamily: T.mono, fontSize: 12 }}>{sufijo}</span>}
@@ -147,47 +150,44 @@ function Campo({ value, onChange, sufijo, ancho, alinear = "right", ph }) {
 }
 function Sel({ value, onChange, opciones, ancho }) {
   return (
-    <select value={value == null ? "" : value} onChange={(e) => onChange(e.target.value)} style={{ background: T.surface, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 9px", fontFamily: T.ui, fontSize: 12, maxWidth: ancho, width: ancho === "100%" ? "100%" : undefined }}>
+    <select value={value == null ? "" : value} onChange={(e) => onChange(e.target.value)} style={{ background: T.surface, color: T.text, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 10px", fontFamily: T.ui, fontSize: 12.5, maxWidth: ancho, width: ancho === "100%" ? "100%" : undefined }}>
       {opciones.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
     </select>
   );
 }
 function Toggle({ on, onClick }) {
   return (
-    <button onClick={onClick} style={{ width: 42, height: 25, borderRadius: 13, border: "none", cursor: "pointer", background: on ? T.accent : "#D9DDD6", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
+    <button onClick={onClick} style={{ width: 42, height: 25, borderRadius: 13, border: "none", cursor: "pointer", background: on ? T.accent : T.surface2, boxShadow: on ? "none" : `inset 0 0 0 1px ${T.border}`, position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
       <span style={{ position: "absolute", top: 3, left: on ? 20 : 3, width: 19, height: 19, borderRadius: "50%", background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 2px rgba(0,0,0,0.25)" }} />
     </button>
   );
 }
-function Bloque({ icon, titulo, sub, total, sufTotal, children, abierto, onTog, vacio, onCrit }) {
+function Bloque({ icon, titulo, total, sufTotal, children, abierto, onTog, vacio, onCrit }) {
   return (
-    <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 16, marginBottom: 12, overflow: "hidden", boxShadow: T.shadow }}>
-      <div onClick={onTog} style={{ display: "flex", alignItems: "center", gap: 11, padding: "15px 16px", cursor: "pointer" }}>
-        <Icon n={icon} s={19} c={T.accent} />
-        <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text, letterSpacing: "0.04em", textTransform: "uppercase" }}>{titulo}</div>
-          {sub && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginTop: 2 }}>{sub}</div>}
-        </div>
-        {vacio && !abierto && <span style={{ fontFamily: T.ui, fontSize: 10, color: T.accent, fontWeight: 600, marginRight: 8 }}>+ añadir</span>}
-        {total != null && !vacio && <div style={{ fontFamily: T.mono, fontSize: 14, fontWeight: 700, color: T.mid, marginRight: 8 }}>{eur(total)}{sufTotal || ""}</div>}
-        {onCrit && <button onClick={(e) => { e.stopPropagation(); onCrit(); }} style={{ background: "none", border: "none", padding: 4, cursor: "pointer", display: "flex" }}><Icon n="cog" s={15} c={T.dim} /></button>}
-        <div style={{ transform: abierto ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}><Icon n="chevron" s={16} c={T.dim} /></div>
+    <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 22, marginBottom: 10, overflow: "hidden", boxShadow: T.shadow }}>
+      <div onClick={onTog} style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 18px", cursor: "pointer" }}>
+        <Icon n={icon} s={17} c={T.accentSoft} />
+        <div style={{ flex: 1, fontFamily: T.serif, fontSize: 20, color: T.text, letterSpacing: "-0.1px", lineHeight: 1.1 }}>{titulo}</div>
+        {vacio && !abierto && <span style={{ fontFamily: T.ui, fontSize: 11, color: T.accent, fontWeight: 600 }}>Añadir</span>}
+        {total != null && !vacio && <div style={{ fontFamily: T.mono, fontSize: 13.5, fontWeight: 600, color: T.mid }}>{eur(total)}{sufTotal || ""}</div>}
+        {onCrit && abierto && <button aria-label="Criterios" onClick={(e) => { e.stopPropagation(); onCrit(); }} style={{ background: "none", border: "none", padding: 2, cursor: "pointer", display: "flex" }}><Icon n="cog" s={15} c={T.dim} /></button>}
+        <div style={{ transform: abierto ? "rotate(180deg)" : "none", transition: "transform 0.2s", display: "flex" }}><Icon n="chevron" s={15} c={T.dim} /></div>
       </div>
-      {abierto && <div style={{ padding: "0 16px 16px" }}>{children}</div>}
+      {abierto && <div style={{ padding: "0 18px 18px" }}>{children}</div>}
     </div>
   );
 }
 function AddBtn({ onClick, label }) {
   return (
-    <button onClick={onClick} style={{ width: "100%", marginTop: 8, background: "none", border: `1px dashed ${T.accent}66`, borderRadius: 9, padding: "10px", cursor: "pointer", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+    <button onClick={onClick} style={{ marginTop: 10, background: "none", border: "none", padding: "6px 0", cursor: "pointer", color: T.accent, fontFamily: T.ui, fontSize: 12.5, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
       <Icon n="plus" s={14} c={T.accent} /> {label}
     </button>
   );
 }
 function Del({ onClick, s = 30 }) {
   return (
-    <button onClick={onClick} style={{ width: s, height: s, flexShrink: 0, background: `${T.neg}14`, border: "none", borderRadius: 8, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <Icon n="x" s={13} c={T.neg} />
+    <button aria-label="Eliminar" onClick={onClick} style={{ width: s, height: s, flexShrink: 0, background: "none", border: "none", borderRadius: 8, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.7 }}>
+      <Icon n="x" s={13} c={T.dim} />
     </button>
   );
 }
@@ -250,7 +250,7 @@ function cargarDatos() { try { const s = localStorage.getItem(STORAGE_KEY); retu
 function guardarDatos(dd) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(dd)); } catch (e) {} }
 
 function App() {
-  const [d, setD] = useState(cargarDatos);
+  const [d, setD] = useState(() => { const x = cargarDatos(); return { ...x, mes: nuevoMes() }; });
   const [tab, setTab] = useState("dinero");
   const [abiertos, setAbiertos] = useState({});
   const [ajustes, setAjustes] = useState(false);
@@ -275,7 +275,8 @@ function App() {
   const nominaRef = d.ingresos.find((g) => g.nomina)?.importe || d.ingresos[0]?.importe || 0;
   const ingresoMes = d.ingresos.reduce((a, g) => a + n(g.importe), 0);
   // Prorrateo de anuales (se calcula antes porque puede generar un gasto fijo automático)
-  const pagadoConcepto = (x) => x.pagos.reduce((a, p) => a + n(p.importe), 0);
+  // Solo cuentan los pagos del año que se está mirando: en enero los anuales vuelven a estar pendientes.
+  const pagadoConcepto = (x) => (x.pagos || []).filter((p) => anioDe(p.mes) === anioDe(d.mes)).reduce((a, p) => a + n(p.importe), 0);
   const anualTotal = d.anuales.reduce((a, c) => a + c.conceptos.reduce((s, x) => s + n(x.importe), 0), 0);
   const anualPagado = d.anuales.reduce((a, c) => a + c.conceptos.reduce((s, x) => s + pagadoConcepto(x), 0), 0);
   const anualPendiente = anualTotal - anualPagado;
@@ -292,6 +293,15 @@ function App() {
   const claveExtra = (pe, anio) => pe.id + "@" + anio;
   const extraHecha = (pe) => (d.provisionExtra || {})[claveExtra(pe, anioAct)] != null;
   const mesAbsPaga = (pe) => anioAct * 12 + (((n(pe.mes) % 12) + 12) % 12);
+  // Marca una paga extra como aportada este año: suma (o resta) su parte a la bolsa de reserva.
+  const toggleExtra = (pe) => upd((c) => {
+    const clave = claveExtra(pe, anioDe(c.mes));
+    const aporte = numf(pe.bruto) * (numf(c.criterios.proExtraPct) / 100);
+    c.provisionExtra = c.provisionExtra || {};
+    const aplica = (delta) => { const id = c.criterios.proBolsa; if (!id) return; c.bancos.forEach((b) => { const r = (b.reservas || []).find((x) => x.id === id); if (r) r.importe = Math.max(0, numf(r.importe) + delta); }); };
+    if (c.provisionExtra[clave] != null) { aplica(-numf(c.provisionExtra[clave])); delete c.provisionExtra[clave]; }
+    else { c.provisionExtra[clave] = aporte; aplica(aporte); }
+  });
   const extrasFuturas = pagasExtra.filter((pe) => !extraHecha(pe) && mesAbsPaga(pe) >= d.mes).reduce((a, pe) => a + aporteExtra(pe), 0);
   const extraFactor = extrasFuturas; // compat con textos existentes
   const apartarAnual = red(Math.max(0, anualPendiente - reservaBolsa - extrasFuturas) / mesesRest, n(d.criterios.proRedondeo));
@@ -398,29 +408,32 @@ function App() {
       </div>
 
       {ajustes && (
-        <div onClick={() => setAjustes(false)} style={{ position: "fixed", inset: 0, background: "rgba(20,30,15,0.35)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+        <div onClick={() => setAjustes(false)} style={{ position: "fixed", inset: 0, background: "rgba(30,20,14,0.42)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: T.panel, width: "100%", maxWidth: 480, borderRadius: "20px 20px 0 0", padding: "20px 18px 30px", boxShadow: "0 -4px 20px rgba(0,0,0,0.12)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <span style={{ fontFamily: T.serif, fontSize: 20, color: T.text }}>Ajustes</span>
               <button onClick={() => setAjustes(false)} style={{ background: T.surface2, border: "none", borderRadius: 8, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon n="x" s={15} c={T.mid} /></button>
             </div>
-            <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>Copia de seguridad</div>
+            <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.dim, marginBottom: 8 }}>Copia de seguridad</div>
             <button onClick={exportar} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}>
-              <Icon n="descargar" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Exportar copia</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Guarda un archivo con todos tus datos</div></div>
+              <Icon n="descargar" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Exportar copia</div></div>
             </button>
             <label style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "13px 14px", cursor: "pointer", marginBottom: 16 }}>
-              <Icon n="subir" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Importar copia</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Restaura desde un archivo exportado</div></div>
+              <Icon n="subir" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Importar copia</div></div>
               <input type="file" accept="application/json,.json" onChange={importar} style={{ display: "none" }} />
             </label>
-            <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>App</div>
+            <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.dim, marginBottom: 8 }}>App</div>
             <button onClick={() => { setAjustes(false); setGuia(true); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}>
-              <Icon n="info" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Cómo funciona</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>El modelo de la app en dos minutos</div></div>
+              <Icon n="info" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Cómo funciona</div></div>
             </button>
             <button onClick={() => location.reload()} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}>
-              <Icon n="reparto" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Buscar actualización</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Recarga la app a la última versión</div></div>
+              <Icon n="reparto" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Buscar actualización</div></div>
+            </button>
+            <button onClick={() => { cargarEjemplo(); setAjustes(false); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}>
+              <Icon n="datos" s={19} c={T.accent} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Cargar ejemplo</div></div>
             </button>
             <button onClick={borrarTodo} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: `${T.neg}0d`, border: `1px solid ${T.neg}33`, borderRadius: 12, padding: "13px 14px", cursor: "pointer" }}>
-              <Icon n="x" s={19} c={T.neg} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.neg }}>Borrar y empezar de cero</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Elimina todos los datos de este dispositivo</div></div>
+              <Icon n="x" s={19} c={T.neg} /><div style={{ textAlign: "left" }}><div style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.neg }}>Borrar y empezar de cero</div></div>
             </button>
             <div style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim, textAlign: "center", marginTop: 16 }}>economízalo · {APP_VERSION}</div>
           </div>
@@ -428,38 +441,29 @@ function App() {
       )}
 
       {guia && (
-        <div onClick={() => setGuia(false)} style={{ position: "fixed", inset: 0, background: "rgba(20,30,15,0.35)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+        <div onClick={() => setGuia(false)} style={{ position: "fixed", inset: 0, background: "rgba(30,20,14,0.42)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: T.panel, width: "100%", maxWidth: 480, borderRadius: "20px 20px 0 0", padding: "20px 18px 30px", boxShadow: "0 -4px 20px rgba(0,0,0,0.12)", maxHeight: "88vh", overflowY: "auto" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
               <span style={{ fontFamily: T.serif, fontSize: 20, color: T.text }}>Cómo funciona</span>
               <button onClick={() => setGuia(false)} style={{ background: T.surface2, border: "none", borderRadius: 8, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon n="x" s={15} c={T.mid} /></button>
             </div>
 
-            <div style={{ fontFamily: T.ui, fontSize: 12, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}>economízalo tiene dos zonas: en <b style={{ color: T.accent }}>Tu dinero</b> defines y editas tu situación (bancos, inversiones, objetivos, gastos), y en <b style={{ color: T.accent }}>Simular</b> proyectas tu dinero y pruebas decisiones.</div>
-
-            <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 8px" }}>El ciclo de cada mes</div>
-            {[["1", "Al cobrar, la pestaña Mes te dice cuánto transferir a cada banco (según el plan congelado al cerrar el mes anterior)."], ["2", "Durante el mes marcas lo que pagas: gastos, cuotas de objetivos (suman a su bolsa) y la provisión de anuales."], ["3", "Anota los gastos puntuales e ingresos extra que solo son de este mes."], ["4", "Al cerrar el mes, las cifras del momento se congelan como plan del mes siguiente y este pasa a ser el activo."]].map(([nq, txt]) => (
-              <div key={nq} style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
-                <div style={{ width: 20, height: 20, borderRadius: "50%", background: `${T.accent}18`, color: T.accent, fontFamily: T.mono, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>{nq}</div>
-                <span style={{ fontFamily: T.ui, fontSize: 11.5, color: T.mid, lineHeight: 1.5 }}>{txt}</span>
-              </div>
+            <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}><b style={{ color: T.text }}>Tu dinero</b> es tu situación real: la editas cuando cambia algo. <b style={{ color: T.text }}>Simular</b> prueba decisiones sin tocarla: un ingreso extra o el plan del año que viene.</div>
+            <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, margin: "0 0 8px" }}>Glosario</div>
+            {[["Bolsa", "dinero apartado dentro de un banco; no cuenta como disponible."], ["Prescindibles", "gastos mensuales que podrías recortar."], ["Prorrateo", "lo que apartas cada mes para pagar los gastos anuales."], ["Fondo de emergencia", "meses de gastos fijos que guardas aparte."], ["auto", "ficha creada por una automatización; se edita en su origen."]].map(([t, def]) => (
+              <div key={t} style={{ fontFamily: T.ui, fontSize: 12, color: T.mid, lineHeight: 1.55, marginBottom: 5 }}><b style={{ color: T.text }}>{t}</b>: {def}</div>
             ))}
 
-            <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", margin: "14px 0 8px" }}>Glosario</div>
-            {[["Bolsa", "dinero apartado dentro de un banco para un fin (no cuenta como disponible)."], ["Prescindibles", "gastos recurrentes que podrías recortar en un apuro (compra, ocio…)."], ["Prorrateo", "lo que apartas cada mes para cubrir los gastos anuales pendientes."], ["Provisión", "el gasto fijo mensual que crea ese prorrateo si lo automatizas."], ["Fondo de emergencia", "colchón de N meses de gastos fijos; se resta del dinero disponible."], ["Mes activo", "el único mes en que la pestaña Mes modifica los datos; el resto es consulta."], ["Plan congelado", "las cifras (cuotas y provisión) fijadas al cerrar un mes: son las que asumes el mes siguiente."], ["auto", "etiqueta de las fichas generadas por una automatización; se controlan desde su origen."]].map(([t, def]) => (
-              <div key={t} style={{ fontFamily: T.ui, fontSize: 11.5, color: T.mid, lineHeight: 1.55, marginBottom: 5 }}><b style={{ color: T.text }}>{t}</b>: {def}</div>
-            ))}
-
-            <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", margin: "14px 0 8px" }}>Tus datos</div>
-            <div style={{ fontFamily: T.ui, fontSize: 11.5, color: T.mid, lineHeight: 1.6 }}>Todo se guarda <b style={{ color: T.text }}>solo en este dispositivo</b>: nada viaja a ningún servidor. Compartir la app (la dirección web) nunca comparte tus finanzas. A cambio, la copia de seguridad es cosa tuya: expórtala de vez en cuando desde Ajustes.</div>
+            <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.text, margin: "14px 0 8px" }}>Tus datos</div>
+            <div style={{ fontFamily: T.ui, fontSize: 11.5, color: T.mid, lineHeight: 1.6 }}>Todo se guarda solo en este dispositivo. Exporta una copia de vez en cuando.</div>
           </div>
         </div>
       )}
 
       <div style={{ display: "flex", gap: 6, padding: "10px 16px 14px" }}>
         {[{ id: "dinero", ic: "banco", l: "Tu dinero" }, { id: "simular", ic: "resumen", l: "Simular" }].map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "12px 6px", borderRadius: 999, border: `1px solid ${tab === t.id ? "transparent" : T.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: tab === t.id ? T.accent : T.surface, fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: tab === t.id ? (prefiereOscuro() ? "#0A1410" : "#fff") : T.dim, transition: "all 0.15s" }}>
-            <Icon n={t.ic} s={16} c={tab === t.id ? (prefiereOscuro() ? "#0A1410" : "#fff") : T.dim} /> {t.l}
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "12px 6px", borderRadius: 999, border: `1px solid ${tab === t.id ? "transparent" : T.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: tab === t.id ? T.accent : T.surface, fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: tab === t.id ? T.onAccent : T.dim, transition: "all 0.15s" }}>
+            <Icon n={t.ic} s={16} c={tab === t.id ? T.onAccent : T.dim} /> {t.l}
           </button>
         ))}
       </div>
@@ -467,21 +471,12 @@ function App() {
       <div style={{ padding: "0 16px 40px" }}>
         {/* TUTORIAL / BIENVENIDA */}
         {mostrarTutorial && (
-          <div style={{ background: `${T.accent}0a`, border: `1px solid ${T.accent}33`, borderRadius: 16, padding: "18px", marginBottom: 14 }}>
-            <div style={{ fontFamily: T.serif, fontSize: 22, color: T.text, marginBottom: 6 }}>Bienvenido a economízalo.</div>
-            <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}>
-              Dos zonas: en <b style={{ color: T.accent }}>Tu dinero</b> defines y editas tu situación (bancos, inversiones, objetivos y gastos); en <b style={{ color: T.accent }}>Simular</b> proyectas el futuro y pruebas decisiones.
-            </div>
-            {[["1", "Añade tus bancos con su saldo real", "banco"], ["2", "Tus inversiones y objetivos de ahorro", "objetivo"], ["3", "Tus gastos fijos y anuales", "gasto"], ["4", "Ajusta los criterios de cálculo", "criterios"]].map(([nquot, txt, ic]) => (
-              <div key={nquot} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9 }}>
-                <div style={{ width: 22, height: 22, borderRadius: "50%", background: `${T.accent}18`, color: T.accent, fontFamily: T.mono, fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{nquot}</div>
-                <span style={{ fontFamily: T.ui, fontSize: 12, color: T.mid }}>{txt}</span>
-              </div>
-            ))}
-            <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginTop: 4 }}>Cuando quieras el detalle completo: Ajustes ⚙ → Cómo funciona.</div>
+          <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 22, padding: "22px 20px", marginBottom: 14, boxShadow: T.shadow }}>
+            <div style={{ fontFamily: T.serif, fontSize: 26, color: T.text, marginBottom: 6 }}>Bienvenido.</div>
+            <div style={{ fontFamily: T.ui, fontSize: 13, color: T.mid, lineHeight: 1.55 }}>Empieza por tus bancos y tus gastos. El resto se calcula solo.</div>
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-              <button onClick={empezarCero} style={{ flex: 1, background: T.accent, color: "#fff", border: "none", borderRadius: 10, padding: "11px", fontFamily: T.ui, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Empezar de cero</button>
-              <button onClick={cargarEjemplo} style={{ flex: 1, background: "none", color: T.accent, border: `1px solid ${T.accent}55`, borderRadius: 10, padding: "11px", fontFamily: T.ui, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Ver un ejemplo</button>
+              <button onClick={empezarCero} style={{ flex: 1, background: T.accent, color: T.onAccent, border: "none", borderRadius: 999, padding: "12px", fontFamily: T.ui, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Empezar</button>
+              <button onClick={cargarEjemplo} style={{ flex: 1, background: "none", color: T.accent, border: `1px solid ${T.accent}55`, borderRadius: 999, padding: "12px", fontFamily: T.ui, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Ver un ejemplo</button>
             </div>
           </div>
         )}
@@ -489,8 +484,8 @@ function App() {
         {tab === "dinero" && (
           <>
             {!vacio && (
-              <div style={{ background: `linear-gradient(160deg, ${T.accent}14, ${T.surface})`, border: `1px solid ${T.border}`, borderRadius: 24, padding: "20px 20px 18px", marginBottom: 14, boxShadow: T.shadow }}>
-                <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>Patrimonio neto</div>
+              <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 24, padding: "20px 20px 18px", marginBottom: 14, boxShadow: T.shadow }}>
+                <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 600, color: T.dim, marginBottom: 4 }}>Patrimonio neto</div>
                 <div style={{ fontFamily: T.serif, fontSize: 40, lineHeight: 1.05, color: T.text, letterSpacing: "-0.5px" }}>{eur(patrimonio)}</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
                   {[["Disponible", eur(disponiblePropio), T.accent], ["En bancos", eur(saldoTotal), T.text], ["Inversión", eur(invValor), T.text], ...(deudasTotal > 0 ? [["Deuda", eur(deudasTotal), T.neg]] : [])].map(([l, v, col], i) => (
@@ -500,19 +495,18 @@ function App() {
                     </div>
                   ))}
                 </div>
-                {compartidas.length > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 10 }}>Incluye {eur(compSaldoMio)} de cuentas compartidas (tu 50%).</div>}
+                {compartidas.length > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 10 }}>Incluye {eur(compSaldoMio)} de cuentas compartidas.</div>}
               </div>
             )}
-            {!mostrarTutorial && !vacio && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button onClick={cargarEjemplo} style={{ background: "none", border: "none", color: T.dim, fontFamily: T.ui, fontSize: 10.5, cursor: "pointer", textDecoration: "underline" }}>recargar ejemplo</button></div>}
-            {!vacio && pendientes.length > 0 && (
+                        {!vacio && pendientes.length > 0 && (
               <div style={{ background: `${T.warn}0c`, border: `1px solid ${T.warn}40`, borderRadius: 12, padding: "11px 13px", marginBottom: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 6 }}><Icon n="info" s={14} c={T.warn} /><span style={{ fontFamily: T.ui, fontSize: 11.5, fontWeight: 700, color: T.warn }}>Para que todo cuadre</span></div>
                 {pendientes.map((p, i) => <div key={i} style={{ fontFamily: T.ui, fontSize: 11, color: T.mid, lineHeight: 1.5, paddingLeft: 21 }}>{p}</div>)}
               </div>
             )}
 
-            <Bloque icon="banco" titulo="Bancos y saldos" sub="Saldo real, compartidas y bolsas" total={saldoTotal} abierto={!!abiertos.bancos} onTog={() => tog("bancos")} onCrit={() => irACriterio("critFon", "crit-fon")} vacio={d.bancos.length === 0}>
-              {d.bancos.length === 0 && <Vacio txt="Añade el primer banco con el saldo que tienes ahora mismo. Dentro puedes crear bolsas de reserva (dinero apartado)." />}
+            <Bloque icon="banco" titulo="Bancos y saldos" total={saldoTotal} abierto={!!abiertos.bancos} onTog={() => tog("bancos")} onCrit={() => irACriterio("critFon", "crit-fon")} vacio={d.bancos.length === 0}>
+              {d.bancos.length === 0 && <Vacio txt="Añade tus bancos con su saldo actual." />}
               {d.bancos.map((b) => {
                 const resB = b.reservas.reduce((a, r) => a + n(r.importe), 0) + bolsasAuto.filter((x) => x.banco === b.id).reduce((a, x) => a + n(x.importe), 0);
                 return (
@@ -525,12 +519,12 @@ function App() {
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                       <button onClick={() => upd((c) => { const x = c.bancos.find((y) => y.id === b.id); x.compartida = !x.compartida; })} style={{ display: "flex", alignItems: "center", gap: 6, background: b.compartida ? `${T.accent}12` : "none", border: `1px solid ${b.compartida ? T.accent + "55" : T.border}`, borderRadius: 8, padding: "5px 9px", cursor: "pointer", color: b.compartida ? T.accent : T.dim, fontFamily: T.ui, fontSize: 10.5, fontWeight: 600 }}>
-                        <Icon n="compartida" s={13} c={b.compartida ? T.accent : T.dim} /> Compartida (50%)
+                        <Icon n="compartida" s={13} c={b.compartida ? T.accent : T.dim} /> Compartida
                       </button>
                       {b.compartida && <span style={{ fontFamily: T.mono, fontSize: 10, color: T.dim }}>tu parte {eur(n(b.saldo) * 0.5)}</span>}
                     </div>
                     <div style={{ paddingLeft: 10, borderLeft: `2px solid ${T.border}` }}>
-                      <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 7, display: "flex", alignItems: "center", gap: 5 }}><Icon n="reserva" s={12} c={T.dim} /> Bolsas de reserva</div>
+                      <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginBottom: 7, display: "flex", alignItems: "center", gap: 5 }}><Icon n="reserva" s={12} c={T.dim} /> Bolsas</div>
                       {b.reservas.map((r) => (
                         <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
                           <Campo value={r.nombre} alinear="left" ph="p. ej. Emergencia" onChange={(v) => upd((c) => { c.bancos.find((x) => x.id === b.id).reservas.find((y) => y.id === r.id).nombre = v; })} />
@@ -539,12 +533,12 @@ function App() {
                           <Del onClick={() => upd((c) => { const bb = c.bancos.find((x) => x.id === b.id); bb.reservas = bb.reservas.filter((y) => y.id !== r.id); })} />
                         </div>
                       ))}
-                      <button onClick={() => upd((c) => { c.bancos.find((x) => x.id === b.id).reservas.push({ id: uid(), nombre: "", importe: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>+ bolsa</button>
+                      <button onClick={() => upd((c) => { c.bancos.find((x) => x.id === b.id).reservas.push({ id: uid(), nombre: "", importe: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>Añadir bolsa</button>
                       {bolsasAuto.filter((x) => x.banco === b.id).map((x) => (
                         <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, padding: "7px 9px", background: `${T.accentSoft}0f`, borderRadius: 8, border: `1px dashed ${T.accentSoft}55` }}>
                           <Icon n={x.esFondo ? "shield" : "objetivo"} s={13} c={T.accentSoft} />
                           <span style={{ flex: 1, fontFamily: T.ui, fontSize: 11.5, color: T.mid }}>{x.nombre}</span>
-                          <span style={{ fontFamily: T.ui, fontSize: 8.5, fontWeight: 700, color: T.accentSoft, background: `${T.accentSoft}1e`, borderRadius: 4, padding: "2px 5px", textTransform: "uppercase" }}>auto</span>
+                          <span style={{ fontFamily: T.ui, fontSize: 8.5, fontWeight: 700, color: T.accentSoft, background: `${T.accentSoft}1e`, borderRadius: 4, padding: "2px 5px" }}>auto</span>
                           <span style={{ fontFamily: T.mono, fontSize: 12, fontWeight: 600, color: T.mid }}>{eur(x.importe)}</span>
                         </div>
                       ))}
@@ -556,145 +550,31 @@ function App() {
               <AddBtn label="Añadir banco" onClick={() => upd((c) => c.bancos.push({ id: uid(), nombre: "", saldo: 0, compartida: false, reservas: [] }))} />
             </Bloque>
 
-            <Bloque icon="inversion" titulo="Inversiones" sub="Por tipo de activo" total={invValor} abierto={!!abiertos.inv} onTog={() => tog("inv")} vacio={d.inversiones.length === 0}>
-              {d.inversiones.length === 0 && <Vacio txt="Añade tus activos. Según el tipo (ETF, acción, cripto → por participaciones; fondo, bono → por importe) se introducen de una forma u otra." />}
-              {d.inversiones.map((i) => {
-                const tipo = TIPOS_ACTIVO[i.tipo] || TIPOS_ACTIVO.etf; const porUds = TIPOS_UNIDADES.includes(i.tipo);
-                const pos = calcInv(i); const plus = pos.valor - pos.invertido; const pct = pos.invertido > 0 ? (plus / pos.invertido) * 100 : 0;
-                return (
-                  <div key={i.id} style={{ background: T.surface, borderRadius: 12, padding: 12, marginBottom: 8, border: `1px solid ${T.line}`, borderLeft: `3px solid ${tipo.color}` }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-                      <Campo value={i.nombre} alinear="left" ph="Nombre del activo" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).nombre = v; })} />
-                      <Del onClick={() => upd((c) => { c.inversiones = c.inversiones.filter((x) => x.id !== i.id); })} />
-                    </div>
-                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 9 }}>
-                      {Object.entries(TIPOS_ACTIVO).map(([id, t]) => (
-                        <button key={id} onClick={() => upd((c) => { c.inversiones.find((x) => x.id === i.id).tipo = id; })} style={{ padding: "4px 9px", borderRadius: 7, border: `1px solid ${i.tipo === id ? t.color : T.border}`, cursor: "pointer", fontFamily: T.ui, fontSize: 10.5, fontWeight: 600, background: i.tipo === id ? `${t.color}18` : "transparent", color: i.tipo === id ? t.color : T.dim }}>{t.icono} {t.label}</button>
-                      ))}
-                    </div>
-                    {i.soloPos ? (
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Posición actual</div><Campo value={i.valor} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).valor = v; })} /></div>
-                    ) : porUds ? (
-                      <>
-                        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                          <div style={{ width: 62 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Ticker</div><Campo value={i.ticker || ""} alinear="left" ph="—" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).ticker = v.toUpperCase(); })} /></div>
-                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Cantidad</div><Campo value={i.cantidad} ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).cantidad = v; })} /></div>
-                        </div>
-                        <div style={{ display: "flex", gap: 8 }}>
-                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Precio medio</div><Campo value={i.precioMedio} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).precioMedio = v; })} /></div>
-                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Precio actual</div><Campo value={i.precioActual} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).precioActual = v; })} /></div>
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ display: "flex", gap: 8 }}>
-                        <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Invertido</div><Campo value={i.invertido} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).invertido = v; })} /></div>
-                        <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Valor actual</div><Campo value={i.valor} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).valor = v; })} /></div>
-                      </div>
-                    )}
-                    {(!porUds || i.soloPos) && (
-                      <button onClick={() => upd((c) => { const x = c.inversiones.find((y) => y.id === i.id); x.soloPos = !x.soloPos; if (x.soloPos) x.invertido = x.valor; })} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 9, background: i.soloPos ? `${T.accent}12` : "none", border: `1px solid ${i.soloPos ? T.accent + "44" : T.border}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", width: "100%" }}>
-                        <div style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${i.soloPos ? T.accent : T.border}`, background: i.soloPos ? T.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i.soloPos && <Icon n="check" s={10} c="#fff" sw={3} />}</div>
-                        <span style={{ fontFamily: T.ui, fontSize: 10.5, color: i.soloPos ? T.accent : T.mid, textAlign: "left", lineHeight: 1.35 }}>Solo posición actual (sin seguimiento de rentabilidad)</span>
-                      </button>
-                    )}
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 9, paddingTop: 8, borderTop: `1px solid ${T.line}` }}>
-                      <span style={{ fontFamily: T.mono, fontSize: 11, color: T.dim }}>valor {eur(pos.valor)}</span>
-                      {i.soloPos
-                        ? <span style={{ fontFamily: T.ui, fontSize: 10, color: T.dim }}>solo saldo</span>
-                        : <span style={{ fontFamily: T.mono, fontSize: 11.5, fontWeight: 600, color: plus >= 0 ? T.accent : T.neg }}>{plus >= 0 ? "+" : ""}{eur(plus)} · {plus >= 0 ? "+" : ""}{pct.toFixed(1)}%</span>}
-                    </div>
-                  </div>
-                );
-              })}
-              <AddBtn label="Añadir inversión" onClick={() => upd((c) => c.inversiones.push({ id: uid(), nombre: "", tipo: "etf", ticker: "", cantidad: 0, precioMedio: 0, precioActual: 0, invertido: 0, valor: 0, soloPos: false }))} />
-            </Bloque>
-
-            <Bloque icon="ingreso" titulo="Ingresos base" sub="Nóminas y otros ingresos estables" total={ingresoMes} abierto={!!abiertos.ing} onTog={() => tog("ing")} onCrit={() => irACriterio("critNom", "crit-nom")} vacio={d.ingresos.length === 0}>
-              {d.ingresos.length === 0 && <Vacio txt="Añade tus ingresos mensuales. Marca con N la nómina de referencia (para el margen de seguridad)." />}
-              {d.ingresos.map((g) => (
-                <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-                  <button onClick={() => upd((c) => { c.ingresos.forEach((x) => { if (x.id === g.id) x.nomina = !x.nomina; }); })} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, border: "none", cursor: "pointer", background: g.nomina ? `${T.accent}18` : T.surface2, color: g.nomina ? T.accent : T.dim, fontFamily: T.ui, fontSize: 10, fontWeight: 700 }}>N</button>
-                  <Campo value={g.nombre} alinear="left" ph="Concepto" onChange={(v) => upd((c) => { c.ingresos.find((x) => x.id === g.id).nombre = v; })} />
-                  <div style={{ flex: 1 }} />
-                  <Campo value={g.importe} sufijo="€" ancho={100} onChange={(v) => upd((c) => { c.ingresos.find((x) => x.id === g.id).importe = v; })} />
-                  <Del onClick={() => upd((c) => { c.ingresos = c.ingresos.filter((x) => x.id !== g.id); })} />
-                </div>
-              ))}
-              <AddBtn label="Añadir ingreso" onClick={() => upd((c) => c.ingresos.push({ id: uid(), nombre: "", importe: 0, nomina: d.ingresos.length === 0 }))} />
-            </Bloque>
-
-            <Bloque icon="objetivo" titulo="Objetivos de ahorro" sub={d.objetivos.length ? `Cuota total ${eur(cuotaObjTotal)}/mes` : "Metas con cuota mensual"} total={d.objetivos.reduce((a, o) => a + n(o.meta), 0)} abierto={!!abiertos.obj} onTog={() => tog("obj")} vacio={d.objetivos.length === 0}>
-              {d.objetivos.length === 0 && <Vacio txt="Define metas (coche, viaje…). La app calcula la cuota mensual para llegar a tiempo." />}
-              {d.objetivos.map((o) => {
-                const rest = Math.max(0, n(o.meta) - n(o.ahorrado)); const pct = n(o.meta) > 0 ? Math.min(100, (n(o.ahorrado) / n(o.meta)) * 100) : 0;
-                return (
-                  <div key={o.id} style={{ background: T.surface, borderRadius: 12, padding: 12, marginBottom: 8, border: `1px solid ${T.line}` }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-                      <Campo value={o.nombre} alinear="left" ph="Nombre del objetivo" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).nombre = v; })} />
-                      <Del onClick={() => upd((c) => { c.objetivos = c.objetivos.filter((x) => x.id !== o.id); })} />
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 3 }}>Meta</div><Campo value={o.meta} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).meta = v; })} /></div>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 3 }}>Ahorrado</div><Campo value={o.ahorrado} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).ahorrado = v; })} /></div>
-                      <div style={{ width: 60 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 3 }}>Meses</div><Campo value={o.meses} ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).meses = v; })} /></div>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                      <span style={{ fontFamily: T.ui, fontSize: 10, color: T.dim }}>Ahorra en</span>
-                      <Sel value={bancoExiste(o.banco) ? o.banco : ""} onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).banco = v || null; })} opciones={bancoOptsN} ancho={150} />
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, padding: "8px 10px", background: o.auto ? `${T.accent}0d` : T.surface2, borderRadius: 9, border: `1px solid ${o.auto ? T.accent + "33" : T.line}` }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontFamily: T.ui, fontSize: 12, color: T.text, fontWeight: 600 }}>Automatizar</div>
-                        <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, lineHeight: 1.4 }}>{o.auto && o.banco ? `Crea una bolsa en ${nombreBanco(o.banco)} y un gasto fijo de ${eur(cuotaObjRed(o))}/mes` : "Genera bolsa de reserva + gasto fijo mensual"}</div>
-                      </div>
-                      <Toggle on={!!o.auto} onClick={() => upd((c) => { const x = c.objetivos.find((y) => y.id === o.id); x.auto = !x.auto; if (x.auto && !c.bancos.some((b) => b.id === x.banco)) x.banco = c.bancos[0]?.id || null; })} />
-                    </div>
-                    {o.auto && !bancoExiste(o.banco) && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8, padding: "7px 10px", background: `${T.warn}10`, borderRadius: 8, border: `1px solid ${T.warn}44` }}>
-                        <Icon n="info" s={14} c={T.warn} />
-                        <span style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, lineHeight: 1.4 }}>Este objetivo no tiene un banco válido. Elige uno en "Ahorra en" para que se creen la bolsa y el gasto fijo.</span>
-                      </div>
-                    )}
-                    {o.auto && bancoExiste(o.banco) && (
-                      <div style={{ display: "flex", alignItems: "flex-start", gap: 7, marginBottom: 8, padding: "7px 10px", background: `${T.accent}0a`, borderRadius: 8, border: `1px solid ${T.accent}33` }}>
-                        <Icon n="check" s={14} c={T.accent} />
-                        <span style={{ fontFamily: T.ui, fontSize: 10.5, color: T.mid, lineHeight: 1.45 }}>Activo: bolsa de <b style={{ color: T.accent }}>{eur(n(o.ahorrado))}</b> dentro de {nombreBanco(o.banco)} (bloque Bancos) y gasto fijo de <b style={{ color: T.accent }}>{eur(cuotaObjRed(o))}/mes</b> en Gastos mensuales → Ahorro automático.</span>
-                      </div>
-                    )}
-                    <div style={{ height: 5, background: T.surface2, borderRadius: 3, overflow: "hidden", marginBottom: 6 }}><div style={{ width: pct + "%", height: "100%", background: T.accent, borderRadius: 3 }} /></div>
-                    <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim }}>faltan {eur(rest)}</span><span style={{ fontFamily: T.mono, fontSize: 11, color: T.accent, fontWeight: 600 }}>cuota {eur(cuotaObj(o))}/mes</span></div>
-                  </div>
-                );
-              })}
-              <AddBtn label="Añadir objetivo" onClick={() => upd((c) => c.objetivos.push({ id: uid(), nombre: "", meta: 0, ahorrado: 0, meses: 12, banco: d.bancos[0]?.id || null, auto: false }))} />
-            </Bloque>
-
-            <Bloque icon="gasto" titulo="Gastos mensuales" sub="Fijos y prescindibles · con banco de pago" total={totFijos + totVar} abierto={!!abiertos.gm} onTog={() => tog("gm")} vacio={d.fijos.length === 0 && d.variables.length === 0 && fijosAuto.length === 0}>
-              {d.fijos.length === 0 && d.variables.length === 0 && <Vacio txt="Añade tus gastos recurrentes e indica de qué banco sale cada uno (para el reparto del mes)." />}
+            <Bloque icon="gasto" titulo="Gastos mensuales" total={totFijos + totVar} abierto={!!abiertos.gm} onTog={() => tog("gm")} vacio={d.fijos.length === 0 && d.variables.length === 0 && fijosAuto.length === 0}>
+              {d.fijos.length === 0 && d.variables.length === 0 && <Vacio txt="Añade tus gastos de cada mes." />}
               <SubLista d={d} upd={upd} campo="fijos" label="Fijos mensuales" total={d.fijos.reduce((a, g) => a + n(g.importe), 0)} bancoOpts={bancoOptsN} />
               {fijosAuto.length > 0 && (
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-                    <span style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>Ahorro automático</span>
+                    <span style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid }}>Ahorro automático</span>
                     <span style={{ fontFamily: T.mono, fontSize: 12, color: T.dim }}>{eur(fijosAuto.reduce((a, g) => a + n(g.importe), 0))}</span>
                   </div>
                   {fijosAuto.map((g) => (
                     <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6, padding: "8px 10px", background: `${T.accentSoft}0f`, borderRadius: 9, border: `1px dashed ${T.accentSoft}55` }}>
                       <Icon n={g.esAnual ? "anual" : "objetivo"} s={14} c={T.accentSoft} />
                       <span style={{ flex: 1, fontFamily: T.ui, fontSize: 12.5, color: T.mid }}>{g.nombre}</span>
-                      <span style={{ fontFamily: T.ui, fontSize: 8.5, fontWeight: 700, color: T.accentSoft, background: `${T.accentSoft}1e`, borderRadius: 4, padding: "2px 5px", textTransform: "uppercase" }}>auto</span>
+                      <span style={{ fontFamily: T.ui, fontSize: 8.5, fontWeight: 700, color: T.accentSoft, background: `${T.accentSoft}1e`, borderRadius: 4, padding: "2px 5px" }}>auto</span>
                       <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim, background: T.surface2, borderRadius: 5, padding: "2px 6px" }}>{nombreBanco(g.banco)}</span>
                       <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 600, color: T.mid }}>{eur(g.importe)}</span>
                     </div>
                   ))}
-                  <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 2 }}>Generados por los objetivos automatizados y la provisión de anuales. Se controlan desde su origen.</div>
                 </div>
               )}
               <SubLista d={d} upd={upd} campo="variables" label="Prescindibles" total={totVar} bancoOpts={bancoOptsN} />
             </Bloque>
 
-            <Bloque icon="anual" titulo="Gastos anuales" sub={d.anuales.length ? `Pendiente ${eur(anualPendiente)}` : "Por bloques, con seguimiento de pago"} total={anualTotal} sufTotal="/año" abierto={!!abiertos.ga} onTog={() => tog("ga")} onCrit={() => irACriterio("critAnu", "crit-anu")} vacio={d.anuales.length === 0}>
-              {d.anuales.length === 0 && <Vacio txt="Agrupa los gastos anuales por bloques (Coche, Hogar…). Cada mes marcarás lo que vayas pagando." />}
+            <Bloque icon="anual" titulo="Gastos anuales" total={anualTotal} sufTotal="/año" abierto={!!abiertos.ga} onTog={() => tog("ga")} onCrit={() => irACriterio("critAnu", "crit-anu")} vacio={d.anuales.length === 0}>
+              {d.anuales.length === 0 && <Vacio txt="Agrupa tus gastos anuales por bloques." />}
               {d.anuales.map((cat) => {
                 const tot = cat.conceptos.reduce((a, x) => a + n(x.importe), 0); const pag = cat.conceptos.reduce((a, x) => a + pagadoConcepto(x), 0);
                 return (
@@ -718,27 +598,134 @@ function App() {
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             <div style={{ flex: 1, height: 5, background: T.surface2, borderRadius: 3, overflow: "hidden" }}><div style={{ width: pct + "%", height: "100%", background: pct >= 100 ? T.accent : T.warn, borderRadius: 3 }} /></div>
                             <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim, width: 66, textAlign: "right" }}>{eur(pg)}/{eur(x.importe)}</span>
-                            <button onClick={() => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); if (pagadoEsteMes) { z.pagos = z.pagos.filter((p) => p.mes !== d.mes); } else { const pend = n(z.importe) - z.pagos.reduce((a, p) => a + n(p.importe), 0); z.pagos.push({ id: uid(), mes: d.mes, importe: Math.max(0, pend) }); } })} style={{ fontFamily: T.ui, fontSize: 10, fontWeight: 700, border: "none", borderRadius: 7, padding: "5px 9px", cursor: "pointer", background: pagadoEsteMes ? `${T.accent}18` : T.surface2, color: pagadoEsteMes ? T.accent : T.mid }}>{pagadoEsteMes ? "✓ " + mesNom(d.mes) : "Pagar"}</button>
+                            <button onClick={() => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); if (pagadoEsteMes) { z.pagos = z.pagos.filter((p) => p.mes !== d.mes); } else { const pend = n(z.importe) - z.pagos.filter((p) => anioDe(p.mes) === anioDe(c.mes)).reduce((a, p) => a + n(p.importe), 0); z.pagos.push({ id: uid(), mes: d.mes, importe: Math.max(0, pend) }); } })} style={{ fontFamily: T.ui, fontSize: 10, fontWeight: 700, border: "none", borderRadius: 7, padding: "5px 9px", cursor: "pointer", background: pagadoEsteMes ? `${T.accent}18` : T.surface2, color: pagadoEsteMes ? T.accent : T.mid }}>{pagadoEsteMes ? "✓ " + mesNom(d.mes) : "Pagar"}</button>
                           </div>
                           {pagadoEsteMes && (
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 5 }}>
-                              <span style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em" }}>Pagado en {mesNom(d.mes)}</span>
+                              <span style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim }}>Pagado en {mesNom(d.mes)}</span>
                               <Campo value={x.pagos.find((p) => p.mes === d.mes).importe} sufijo="€" ancho={92} onChange={(v) => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); const p = z.pagos.find((q) => q.mes === c.mes); if (p) p.importe = v; })} />
                             </div>
                           )}
-                          {x.pagos.length > 0 && <div style={{ fontFamily: T.mono, fontSize: 9, color: T.dim, marginTop: 4 }}>{x.pagos.map((p) => mesLbl(p.mes) + " " + eur(p.importe)).join(" · ")}</div>}
+                          {x.pagos.some((p) => anioDe(p.mes) === anioDe(d.mes)) && <div style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim, marginTop: 4 }}>{x.pagos.filter((p) => anioDe(p.mes) === anioDe(d.mes)).map((p) => mesNom(p.mes) + " " + eur(p.importe)).join(" · ")}</div>}
                         </div>
                       );
                     })}
-                    <button onClick={() => upd((c) => { c.anuales.find((y) => y.id === cat.id).conceptos.push({ id: uid(), nombre: "", importe: 0, pagos: [] }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0", marginLeft: 10 }}>+ concepto</button>
+                    <button onClick={() => upd((c) => { c.anuales.find((y) => y.id === cat.id).conceptos.push({ id: uid(), nombre: "", importe: 0, pagos: [] }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0", marginLeft: 10 }}>Añadir concepto</button>
                   </div>
                 );
               })}
-              <AddBtn label="Añadir bloque anual" onClick={() => upd((c) => c.anuales.push({ id: uid(), nombre: "", conceptos: [] }))} />
+              <AddBtn label="Añadir bloque" onClick={() => upd((c) => c.anuales.push({ id: uid(), nombre: "", conceptos: [] }))} />
             </Bloque>
 
-            <Bloque icon="deuda" titulo="Deudas" sub={(d.deudas || []).length ? `Saldo hoy ${eur(deudasTotal)} · cuota ${eur(cuotasDeuda)}/mes` : "Préstamos con amortización francesa"} total={deudasTotal} abierto={!!abiertos.pat} onTog={() => tog("pat")} vacio={!(d.deudas || []).length}>
-              {!(d.deudas || []).length && <Vacio txt="Añade tus préstamos (capital, plazo, TIN y saldo actual). El saldo baja solo cada mes y la cuota calculada te confirma que los datos cuadran." />}
+            <Bloque icon="objetivo" titulo="Objetivos de ahorro" total={d.objetivos.reduce((a, o) => a + n(o.meta), 0)} abierto={!!abiertos.obj} onTog={() => tog("obj")} vacio={d.objetivos.length === 0}>
+              {d.objetivos.length === 0 && <Vacio txt="Define una meta y te digo cuánto apartar al mes." />}
+              {d.objetivos.map((o) => {
+                const rest = Math.max(0, n(o.meta) - n(o.ahorrado)); const pct = n(o.meta) > 0 ? Math.min(100, (n(o.ahorrado) / n(o.meta)) * 100) : 0;
+                return (
+                  <div key={o.id} style={{ background: T.surface, borderRadius: 12, padding: 12, marginBottom: 8, border: `1px solid ${T.line}` }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                      <Campo value={o.nombre} alinear="left" ph="Nombre del objetivo" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).nombre = v; })} />
+                      <Del onClick={() => upd((c) => { c.objetivos = c.objetivos.filter((x) => x.id !== o.id); })} />
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Meta</div><Campo value={o.meta} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).meta = v; })} /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Ahorrado</div><Campo value={o.ahorrado} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).ahorrado = v; })} /></div>
+                      <div style={{ width: 60 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Meses</div><Campo value={o.meses} ancho="100%" onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).meses = v; })} /></div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <span style={{ fontFamily: T.ui, fontSize: 10, color: T.dim }}>Ahorra en</span>
+                      <Sel value={bancoExiste(o.banco) ? o.banco : ""} onChange={(v) => upd((c) => { c.objetivos.find((x) => x.id === o.id).banco = v || null; })} opciones={bancoOptsN} ancho={150} />
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, padding: "8px 10px", background: o.auto ? `${T.accent}0d` : T.surface2, borderRadius: 9, border: `1px solid ${o.auto ? T.accent + "33" : T.line}` }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontFamily: T.ui, fontSize: 12, color: T.text, fontWeight: 600 }}>Automatizar</div>
+                        <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, lineHeight: 1.4 }}>{o.auto && bancoExiste(o.banco) ? `Bolsa en ${nombreBanco(o.banco)} · ${eur(cuotaObjRed(o))}/mes en fijos` : "Crea su bolsa y su gasto fijo"}</div>
+                      </div>
+                      <Toggle on={!!o.auto} onClick={() => upd((c) => { const x = c.objetivos.find((y) => y.id === o.id); x.auto = !x.auto; if (x.auto && !c.bancos.some((b) => b.id === x.banco)) x.banco = c.bancos[0]?.id || null; })} />
+                    </div>
+                    {o.auto && !bancoExiste(o.banco) && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8, padding: "7px 10px", background: `${T.warn}10`, borderRadius: 8, border: `1px solid ${T.warn}44` }}>
+                        <Icon n="info" s={14} c={T.warn} />
+                        <span style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, lineHeight: 1.4 }}>Elige un banco para automatizarlo.</span>
+                      </div>
+                    )}
+                    <div style={{ height: 5, background: T.surface2, borderRadius: 3, overflow: "hidden", marginBottom: 6 }}><div style={{ width: pct + "%", height: "100%", background: T.accent, borderRadius: 3 }} /></div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim }}>faltan {eur(rest)}</span><span style={{ fontFamily: T.mono, fontSize: 11, color: T.accent, fontWeight: 600 }}>cuota {eur(cuotaObj(o))}/mes</span></div>
+                  </div>
+                );
+              })}
+              <AddBtn label="Añadir objetivo" onClick={() => upd((c) => c.objetivos.push({ id: uid(), nombre: "", meta: 0, ahorrado: 0, meses: 12, banco: d.bancos[0]?.id || null, auto: false }))} />
+            </Bloque>
+
+            <Bloque icon="inversion" titulo="Inversiones" total={invValor} abierto={!!abiertos.inv} onTog={() => tog("inv")} vacio={d.inversiones.length === 0}>
+              {d.inversiones.length === 0 && <Vacio txt="Añade tus fondos, ETFs o acciones." />}
+              {d.inversiones.map((i) => {
+                const tipo = TIPOS_ACTIVO[i.tipo] || TIPOS_ACTIVO.etf; const porUds = TIPOS_UNIDADES.includes(i.tipo);
+                const pos = calcInv(i); const plus = pos.valor - pos.invertido; const pct = pos.invertido > 0 ? (plus / pos.invertido) * 100 : 0;
+                return (
+                  <div key={i.id} style={{ background: T.surface, borderRadius: 12, padding: 12, marginBottom: 8, border: `1px solid ${T.line}`, borderLeft: `3px solid ${tipo.color}` }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                      <Campo value={i.nombre} alinear="left" ph="Nombre del activo" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).nombre = v; })} />
+                      <Del onClick={() => upd((c) => { c.inversiones = c.inversiones.filter((x) => x.id !== i.id); })} />
+                    </div>
+                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 9 }}>
+                      {Object.entries(TIPOS_ACTIVO).map(([id, t]) => (
+                        <button key={id} onClick={() => upd((c) => { c.inversiones.find((x) => x.id === i.id).tipo = id; })} style={{ padding: "4px 9px", borderRadius: 7, border: `1px solid ${i.tipo === id ? t.color : T.border}`, cursor: "pointer", fontFamily: T.ui, fontSize: 10.5, fontWeight: 600, background: i.tipo === id ? `${t.color}18` : "transparent", color: i.tipo === id ? t.color : T.dim }}>{t.icono} {t.label}</button>
+                      ))}
+                    </div>
+                    {i.soloPos ? (
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Posición actual</div><Campo value={i.valor} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).valor = v; })} /></div>
+                    ) : porUds ? (
+                      <>
+                        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                          <div style={{ width: 62 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Ticker</div><Campo value={i.ticker || ""} alinear="left" ph="—" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).ticker = v.toUpperCase(); })} /></div>
+                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Cantidad</div><Campo value={i.cantidad} ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).cantidad = v; })} /></div>
+                        </div>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Precio medio</div><Campo value={i.precioMedio} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).precioMedio = v; })} /></div>
+                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Precio actual</div><Campo value={i.precioActual} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).precioActual = v; })} /></div>
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Invertido</div><Campo value={i.invertido} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).invertido = v; })} /></div>
+                        <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Valor actual</div><Campo value={i.valor} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.inversiones.find((x) => x.id === i.id).valor = v; })} /></div>
+                      </div>
+                    )}
+                    {(!porUds || i.soloPos) && (
+                      <button onClick={() => upd((c) => { const x = c.inversiones.find((y) => y.id === i.id); x.soloPos = !x.soloPos; if (x.soloPos) x.invertido = x.valor; })} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 9, background: i.soloPos ? `${T.accent}12` : "none", border: `1px solid ${i.soloPos ? T.accent + "44" : T.border}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", width: "100%" }}>
+                        <div style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${i.soloPos ? T.accent : T.border}`, background: i.soloPos ? T.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i.soloPos && <Icon n="check" s={10} c={T.onAccent} sw={3} />}</div>
+                        <span style={{ fontFamily: T.ui, fontSize: 10.5, color: i.soloPos ? T.accent : T.mid, textAlign: "left", lineHeight: 1.35 }}>Solo posición, sin rentabilidad</span>
+                      </button>
+                    )}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 9, paddingTop: 8, borderTop: `1px solid ${T.line}` }}>
+                      <span style={{ fontFamily: T.mono, fontSize: 11, color: T.dim }}>valor {eur(pos.valor)}</span>
+                      {i.soloPos
+                        ? <span style={{ fontFamily: T.ui, fontSize: 10, color: T.dim }}>solo saldo</span>
+                        : <span style={{ fontFamily: T.mono, fontSize: 11.5, fontWeight: 600, color: plus >= 0 ? T.accent : T.neg }}>{plus >= 0 ? "+" : ""}{eur(plus)} · {plus >= 0 ? "+" : ""}{pct.toFixed(1)}%</span>}
+                    </div>
+                  </div>
+                );
+              })}
+              <AddBtn label="Añadir inversión" onClick={() => upd((c) => c.inversiones.push({ id: uid(), nombre: "", tipo: "etf", ticker: "", cantidad: 0, precioMedio: 0, precioActual: 0, invertido: 0, valor: 0, soloPos: false }))} />
+            </Bloque>
+
+            <Bloque icon="ingreso" titulo="Ingresos base" total={ingresoMes} abierto={!!abiertos.ing} onTog={() => tog("ing")} onCrit={() => irACriterio("critNom", "crit-nom")} vacio={d.ingresos.length === 0}>
+              {d.ingresos.length === 0 && <Vacio txt="Añade tus ingresos mensuales." />}
+              {d.ingresos.map((g) => (
+                <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                  <button onClick={() => upd((c) => { c.ingresos.forEach((x) => { if (x.id === g.id) x.nomina = !x.nomina; }); })} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, border: "none", cursor: "pointer", background: g.nomina ? `${T.accent}18` : T.surface2, color: g.nomina ? T.accent : T.dim, fontFamily: T.ui, fontSize: 10, fontWeight: 700 }} title="Nómina de referencia">N</button>
+                  <Campo value={g.nombre} alinear="left" ph="Concepto" onChange={(v) => upd((c) => { c.ingresos.find((x) => x.id === g.id).nombre = v; })} />
+                  <div style={{ flex: 1 }} />
+                  <Campo value={g.importe} sufijo="€" ancho={100} onChange={(v) => upd((c) => { c.ingresos.find((x) => x.id === g.id).importe = v; })} />
+                  <Del onClick={() => upd((c) => { c.ingresos = c.ingresos.filter((x) => x.id !== g.id); })} />
+                </div>
+              ))}
+              <AddBtn label="Añadir ingreso" onClick={() => upd((c) => c.ingresos.push({ id: uid(), nombre: "", importe: 0, nomina: d.ingresos.length === 0 }))} />
+            </Bloque>
+
+            <Bloque icon="deuda" titulo="Deudas" total={deudasTotal} abierto={!!abiertos.pat} onTog={() => tog("pat")} vacio={!(d.deudas || []).length}>
+              {!(d.deudas || []).length && <Vacio txt="Añade tus préstamos." />}
               {(d.deudas || []).map((x) => {
                 const a = analizarDeuda(x);
                 const hoy = saldoDeuda(x, d.mes);
@@ -752,20 +739,20 @@ function App() {
                       <Del onClick={() => upd((c) => { c.deudas = c.deudas.filter((y) => y.id !== x.id); })} />
                     </div>
                     <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Capital inicial</div><Campo value={x.capitalInicial} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).capitalInicial = v; })} /></div>
-                      <div style={{ width: 78 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Plazo años</div><Campo value={x.plazoAnios} ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).plazoAnios = v; })} /></div>
-                      <div style={{ width: 70 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>TIN</div><Campo value={x.tin} sufijo="%" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).tin = v; })} /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Capital inicial</div><Campo value={x.capitalInicial} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).capitalInicial = v; })} /></div>
+                      <div style={{ width: 78 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Plazo años</div><Campo value={x.plazoAnios} ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).plazoAnios = v; })} /></div>
+                      <div style={{ width: 70 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>TIN</div><Campo value={x.tin} sufijo="%" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).tin = v; })} /></div>
                     </div>
                     <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Saldo actual</div><Campo value={x.saldoActual} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).saldoActual = v; })} /></div>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Ese saldo, en</div><Sel value={mesB} onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).mesBase = parseInt(v); })} opciones={Array.from({ length: 25 }, (_, k) => d.mes - 18 + k).map((m) => ({ v: m, l: mesLbl(m) }))} ancho="100%" /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Saldo actual</div><Campo value={x.saldoActual} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).saldoActual = v; })} /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, marginBottom: 3 }}>Ese saldo, en</div><Sel value={mesB} onChange={(v) => upd((c) => { c.deudas.find((y) => y.id === x.id).mesBase = parseInt(v); })} opciones={Array.from({ length: 25 }, (_, k) => d.mes - 18 + k).map((m) => ({ v: m, l: mesLbl(m) }))} ancho="100%" /></div>
                     </div>
                     <div style={{ background: `${T.accent}0c`, border: `1px solid ${T.accent}30`, borderRadius: 9, padding: "9px 11px", marginBottom: 8 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                         <span style={{ fontFamily: T.ui, fontSize: 11, color: T.mid, fontWeight: 600 }}>Cuota calculada</span>
                         <span style={{ fontFamily: T.serif, fontSize: 20, color: T.accent }}>{a.cuota > 0 ? eur(a.cuota) : "—"}<span style={{ fontFamily: T.ui, fontSize: 11, color: T.dim }}>/mes</span></span>
                       </div>
-                      <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 3, lineHeight: 1.4 }}>Compárala con la cuota real de tu banco: si coincide, los datos son correctos.</div>
+                      <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 3, lineHeight: 1.4 }}>Debe coincidir con la de tu banco.</div>
                     </div>
                     {a.cuota > 0 && (
                       <>
@@ -774,34 +761,34 @@ function App() {
                           <span style={{ fontFamily: T.mono, fontSize: 10, color: T.dim }}>saldo hoy · quedan {aniosRest > 0 ? `${aniosRest}a ` : ""}{mesesRest}m</span>
                           <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 700, color: T.neg }}>{eur(hoy)}</span>
                         </div>
-                        <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 4, lineHeight: 1.4 }}>De la próxima cuota, ~{eur(interesMes)} son intereses y ~{eur(a.cuota - interesMes)} amortizan capital.</div>
+                        <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 4, lineHeight: 1.4 }}>Próxima cuota: {eur(interesMes)} intereses · {eur(a.cuota - interesMes)} capital</div>
                       </>
                     )}
                   </div>
                 );
               })}
-              <button onClick={() => upd((c) => { c.deudas = c.deudas || []; c.deudas.push({ id: uid(), nombre: "", capitalInicial: 0, saldoActual: 0, tin: 0, plazoAnios: 0, mesBase: c.mes }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>+ deuda</button>
-              {cuotasDeuda > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 6, lineHeight: 1.4 }}>El saldo baja solo cada mes según la cuota. Si la cuota ya está en tus gastos fijos, no la añadas dos veces.</div>}
+              <AddBtn label="Añadir deuda" onClick={() => upd((c) => { c.deudas = c.deudas || []; c.deudas.push({ id: uid(), nombre: "", capitalInicial: 0, saldoActual: 0, tin: 0, plazoAnios: 0, mesBase: c.mes }); })} />
+              {cuotasDeuda > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 6, lineHeight: 1.4 }}>Si la cuota ya está en tus gastos fijos, no la dupliques.</div>}
             </Bloque>
 
 
-            <Bloque icon="criterios" titulo="Criterios" sub="Las reglas de cálculo, por áreas" abierto={!!abiertos.crit} onTog={() => tog("crit")}>
-              <CritCard id="crit-nom" icon="ingreso" titulo="Nómina y reparto" afecta="Mes" desc="En qué banco cobras: de ahí salen las transferencias del mes" abierto={!!abiertos.critNom} onTog={() => tog("critNom")}>
-                <CritFila titulo="Nómina entra en" desc="Banco donde cobras"><Sel value={d.criterios.bancoNomina} onChange={(v) => upd((c) => { c.criterios.bancoNomina = v || null; })} opciones={bancoOptsN} /></CritFila>
+            <Bloque icon="criterios" titulo="Criterios" abierto={!!abiertos.crit} onTog={() => tog("crit")}>
+              <CritCard id="crit-nom" icon="ingreso" titulo="Nómina" afecta="Simular" desc="Banco donde cobras" abierto={!!abiertos.critNom} onTog={() => tog("critNom")}>
+                <CritFila titulo="Entra en" desc=""><Sel value={d.criterios.bancoNomina} onChange={(v) => upd((c) => { c.criterios.bancoNomina = v || null; })} opciones={bancoOptsN} /></CritFila>
               </CritCard>
-              <CritCard id="crit-fon" icon="shield" titulo="Fondo de emergencia" afecta="Resumen · Bancos" desc="Colchón sobre tus gastos fijos (sin ahorro ni anuales)" abierto={!!abiertos.critFon} onTog={() => tog("critFon")}>
-                <CritFila titulo="Margen (meses de fijos)" desc="Cuántos meses de gastos fijos reservas"><Campo value={d.criterios.mesesEmergencia} sufijo="meses" ancho={110} onChange={(v) => upd((c) => { c.criterios.mesesEmergencia = numf(v); })} /></CritFila>
-                <CritFila titulo="Incremento de fijos" desc="Margen por si los gastos fijos suben"><Campo value={d.criterios.fondoIncrPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.fondoIncrPct = numf(v); })} /></CritFila>
-                <CritFila titulo="Redondeo" desc="Redondea el fondo hacia arriba"><Campo value={d.criterios.fondoRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.fondoRedondeo = numf(v); })} /></CritFila>
+              <CritCard id="crit-fon" icon="shield" titulo="Fondo de emergencia" afecta="Bancos" desc="Meses de gastos fijos guardados aparte" abierto={!!abiertos.critFon} onTog={() => tog("critFon")}>
+                <CritFila titulo="Meses" desc=""><Campo value={d.criterios.mesesEmergencia} sufijo="meses" ancho={110} onChange={(v) => upd((c) => { c.criterios.mesesEmergencia = numf(v); })} /></CritFila>
+                <CritFila titulo="Incremento de fijos" desc=""><Campo value={d.criterios.fondoIncrPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.fondoIncrPct = numf(v); })} /></CritFila>
+                <CritFila titulo="Redondeo" desc=""><Campo value={d.criterios.fondoRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.fondoRedondeo = numf(v); })} /></CritFila>
                 <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, margin: "2px 0 8px", lineHeight: 1.5 }}>{d.criterios.mesesEmergencia} × {eur(totFijosManual)}{n(d.criterios.fondoIncrPct) > 0 ? ` +${n(d.criterios.fondoIncrPct)}%` : ""} fijos → <span style={{ color: T.warn }}>{eur(fondoEmergencia)}</span></div>
-                <CritFila titulo="Bolsa automática en" desc="Crea la bolsa del fondo en ese banco"><Sel value={bancoExiste(d.criterios.fondoBanco) ? d.criterios.fondoBanco : ""} onChange={(v) => upd((c) => { c.criterios.fondoBanco = v || null; })} opciones={bancoOptsN} /></CritFila>
+                <CritFila titulo="Guardado en" desc=""><Sel value={bancoExiste(d.criterios.fondoBanco) ? d.criterios.fondoBanco : ""} onChange={(v) => upd((c) => { c.criterios.fondoBanco = v || null; })} opciones={bancoOptsN} /></CritFila>
               </CritCard>
-              <CritCard id="crit-anu" icon="anual" titulo="Gastos anuales · prorrateo" afecta="Mes · Gastos" desc="Cuánto apartar cada mes para cubrir los anuales pendientes" abierto={!!abiertos.critAnu} onTog={() => tog("critAnu")}>
-                <CritFila titulo="Aportar hasta" desc="Último mes en que apartas"><Sel value={d.criterios.proMesLimite} onChange={(v) => upd((c) => { c.criterios.proMesLimite = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} /></CritFila>
-                <CritFila titulo="Redondeo" desc="Redondea la aportación"><Campo value={d.criterios.proRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.proRedondeo = numf(v); })} /></CritFila>
-                <CritFila titulo="Bolsa de reserva" desc="Su saldo ya apartado se descuenta"><Sel value={d.criterios.proBolsa || ""} onChange={(v) => upd((c) => { c.criterios.proBolsa = v || null; })} ancho={190} opciones={[{ v: "", l: "Ninguna" }, ...todasBolsas.map((x) => ({ v: x.id, l: `${x.label} (${eur(x.importe)})` }))]} /></CritFila>
-                <CritFila titulo="% de cada paga extra" desc="Parte de cada extra que va a la reserva"><Campo value={d.criterios.proExtraPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.proExtraPct = numf(v); })} /></CritFila>
-                <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.04em", margin: "8px 0 6px" }}>Pagas extra</div>
+              <CritCard id="crit-anu" icon="anual" titulo="Gastos anuales" afecta="Gastos" desc="Cuánto apartar cada mes" abierto={!!abiertos.critAnu} onTog={() => tog("critAnu")}>
+                <CritFila titulo="Aportar hasta" desc=""><Sel value={d.criterios.proMesLimite} onChange={(v) => upd((c) => { c.criterios.proMesLimite = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} /></CritFila>
+                <CritFila titulo="Redondeo" desc=""><Campo value={d.criterios.proRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.proRedondeo = numf(v); })} /></CritFila>
+                <CritFila titulo="Bolsa de reserva" desc=""><Sel value={d.criterios.proBolsa || ""} onChange={(v) => upd((c) => { c.criterios.proBolsa = v || null; })} ancho={190} opciones={[{ v: "", l: "Ninguna" }, ...todasBolsas.map((x) => ({ v: x.id, l: `${x.label} (${eur(x.importe)})` }))]} /></CritFila>
+                <CritFila titulo="% de cada paga extra" desc=""><Campo value={d.criterios.proExtraPct} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.proExtraPct = numf(v); })} /></CritFila>
+                <div style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, color: T.mid, margin: "8px 0 6px" }}>Pagas extra</div>
                 {pagasExtra.map((pe) => (
                   <div key={pe.id} style={{ background: T.surface, borderRadius: 9, padding: "8px 9px", marginBottom: 6, border: `1px solid ${T.line}` }}>
                     <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
@@ -809,295 +796,37 @@ function App() {
                       <Del s={26} onClick={() => upd((c) => { c.criterios.pagasExtra = c.criterios.pagasExtra.filter((y) => y.id !== pe.id); })} />
                     </div>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Mes</div><Sel value={((n(pe.mes) % 12) + 12) % 12} onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).mes = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} ancho="100%" /></div>
-                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Bruto</div><Campo value={pe.bruto} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).bruto = v; })} /></div>
-                      <div style={{ textAlign: "right", minWidth: 66 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, textTransform: "uppercase", marginBottom: 2 }}>Aporta</div><div style={{ fontFamily: T.mono, fontSize: 12, fontWeight: 600, color: T.accent }}>{eur(aporteExtra(pe))}</div></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, marginBottom: 2 }}>Mes</div><Sel value={((n(pe.mes) % 12) + 12) % 12} onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).mes = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} ancho="100%" /></div>
+                      <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, marginBottom: 2 }}>Bruto</div><Campo value={pe.bruto} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.criterios.pagasExtra.find((y) => y.id === pe.id).bruto = v; })} /></div>
+                      <div style={{ textAlign: "right", minWidth: 66 }}><div style={{ fontFamily: T.ui, fontSize: 8.5, color: T.dim, marginBottom: 2 }}>Aporta</div><div style={{ fontFamily: T.mono, fontSize: 12, fontWeight: 600, color: T.accent }}>{eur(aporteExtra(pe))}</div></div>
                     </div>
+                    {mesAbsPaga(pe) <= d.mes && (
+                      <button onClick={() => toggleExtra(pe)} style={{ marginTop: 7, display: "flex", alignItems: "center", gap: 6, background: extraHecha(pe) ? `${T.accent}14` : "none", border: `1px solid ${extraHecha(pe) ? "transparent" : T.border}`, borderRadius: 999, padding: "5px 11px", cursor: "pointer", fontFamily: T.ui, fontSize: 11, fontWeight: 600, color: extraHecha(pe) ? T.accent : T.mid }}>
+                        {extraHecha(pe) && <Icon n="check" s={12} c={T.accent} sw={2.5} />}{extraHecha(pe) ? `Aportada en ${anioAct}` : "Marcar como aportada"}
+                      </button>
+                    )}
                   </div>
                 ))}
-                <button onClick={() => upd((c) => { c.criterios.pagasExtra = c.criterios.pagasExtra || []; c.criterios.pagasExtra.push({ id: uid(), nombre: "", mes: mesAnioActual, bruto: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "2px 0 8px" }}>+ paga extra</button>
+                <button onClick={() => upd((c) => { c.criterios.pagasExtra = c.criterios.pagasExtra || []; c.criterios.pagasExtra.push({ id: uid(), nombre: "", mes: mesAnioActual, bruto: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "2px 0 8px" }}>Añadir paga extra</button>
                 <div style={{ fontFamily: T.mono, fontSize: 10, color: T.dim, margin: "2px 0 12px", lineHeight: 1.5 }}>({eur(anualPendiente)} − {eur(reservaBolsa)} bolsa{extrasFuturas > 0 ? ` − ${eur(extrasFuturas)} extras futuras` : ""}) ÷ {mesesRest} → <span style={{ color: T.accent }}>{eur(apartarAnual)}/mes</span></div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0" }}><div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 13, color: T.text, fontWeight: 600 }}>Apartar anuales solo</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>Crea un gasto fijo mensual con la provisión</div></div><Toggle on={d.criterios.autoAnual} onClick={() => upd((c) => { c.criterios.autoAnual = !c.criterios.autoAnual; })} /></div>
-                {d.criterios.autoAnual && <CritFila titulo="→ a qué banco" desc={`${eur(apartarAnual)}/mes`}><Sel value={bancoAnualOk ? d.criterios.autoAnualBanco : ""} onChange={(v) => upd((c) => { c.criterios.autoAnualBanco = v || null; })} opciones={bancoOptsN} /></CritFila>}
-                {d.criterios.autoAnual && !bancoAnualOk && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, padding: "2px 0 6px" }}>Elige a qué banco va la provisión para que se cree el gasto fijo.</div>}
-                <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, padding: "4px 0 2px", lineHeight: 1.5 }}>Los objetivos se automatizan uno a uno desde su ficha (crean su bolsa y su gasto fijo).</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0" }}><div style={{ flex: 1, fontFamily: T.ui, fontSize: 13, color: T.text, fontWeight: 600 }}>Crear gasto fijo mensual</div><Toggle on={d.criterios.autoAnual} onClick={() => upd((c) => { c.criterios.autoAnual = !c.criterios.autoAnual; })} /></div>
+                {d.criterios.autoAnual && <CritFila titulo="Desde" desc={`${eur(apartarAnual)}/mes`}><Sel value={bancoAnualOk ? d.criterios.autoAnualBanco : ""} onChange={(v) => upd((c) => { c.criterios.autoAnualBanco = v || null; })} opciones={bancoOptsN} /></CritFila>}
+                {d.criterios.autoAnual && !bancoAnualOk && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, padding: "2px 0 6px" }}>Elige un banco.</div>}
               </CritCard>
             </Bloque>
           </>
         )}
 
-        {tab === "simular" && (
-          <div style={{ textAlign: "center", padding: "50px 24px", color: T.dim }}>
-            <div style={{ width: 56, height: 56, borderRadius: 18, background: `${T.accent}14`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><Icon n="resumen" s={26} c={T.accent} /></div>
-            <div style={{ fontFamily: T.serif, fontSize: 22, color: T.text, marginBottom: 8 }}>Simular</div>
-            <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, lineHeight: 1.6, maxWidth: 300, margin: "0 auto" }}>Aquí verás la proyección de tu dinero mes a mes y podrás probar escenarios "¿y si?" para decidir mejor. Lo activamos en la siguiente fase.</div>
-          </div>
+        {tab === "simular" && !mostrarTutorial && (
+          vacio
+            ? <div style={{ fontFamily: T.ui, fontSize: 13, color: T.dim, textAlign: "center", padding: "40px 20px" }}>Añade tus datos en Tu dinero para simular.</div>
+            : <Simular d={d} upd={upd} ctx={{ disponiblePropio, anualPendiente, reservaBolsa, extrasFuturas, mesesRest, proRedondeo: n(d.criterios.proRedondeo), apartarAnual, nombreBanco, bancoOptsN }} />
         )}
       </div>
     </div>
   );
 }
 
-function Seccion({ icon, titulo, extra, abierto, onTog, children }) {
-  return (
-    <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 16, marginBottom: 12, boxShadow: T.shadow, overflow: "hidden" }}>
-      <div onClick={onTog} style={{ display: "flex", alignItems: "center", gap: 9, padding: "14px 18px", cursor: "pointer" }}>
-        <Icon n={icon} s={16} c={T.accent} />
-        <span style={{ flex: 1, fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em" }}>{titulo}</span>
-        {extra != null && <span style={{ fontFamily: T.mono, fontSize: 11, color: T.dim, marginRight: 2 }}>{extra}</span>}
-        <div style={{ transform: abierto ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}><Icon n="chevron" s={15} c={T.dim} /></div>
-      </div>
-      {abierto && <div style={{ padding: "0 18px 16px" }}>{children}</div>}
-    </div>
-  );
-}
-
-function VistaMes({ d, upd, n, ingresoMes, apartarAnual, fijosEfectivos, nombreBanco }) {
-  const [ab, setAb] = useState({});
-  const abierto = (k) => (ab[k] == null ? true : ab[k]);
-  const togL = (k) => setAb((s) => ({ ...s, [k]: !(s[k] == null ? true : s[k]) }));
-  if (d.bancos.length === 0) return <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, textAlign: "center", padding: "40px 20px", lineHeight: 1.6 }}>Primero añade tus bancos, ingresos y gastos en <b style={{ color: T.accent }}>Datos</b>.<br />Aquí harás el seguimiento de cada mes.</div>;
-  const mesActivo = d.mesActivo == null ? d.mes : d.mesActivo;
-  const esActivo = d.mes === mesActivo;
-  const soloLectura = !esActivo;
-  const cerrado = d.cerrados.includes(d.mes);
-  const mesKey = String(d.mes);
-  const puntualesMes = (d.puntuales && d.puntuales[mesKey]) || [];
-  const totalPuntuales = puntualesMes.reduce((a, g) => a + n(g.importe), 0);
-  const extraMes = (d.ingresosMes && d.ingresosMes[mesKey]) || [];
-  const totalExtraMes = extraMes.reduce((a, g) => a + n(g.importe), 0);
-  const ingresoTotalMes = ingresoMes + totalExtraMes;
-  const pagadoDe = (x) => x.pagos.reduce((a, p) => a + n(p.importe), 0);
-  const anualesPagadosMes = d.anuales.reduce((a, c) => a + c.conceptos.reduce((s, x) => s + x.pagos.filter((p) => p.mes === d.mes).reduce((q, p) => q + n(p.importe), 0), 0), 0);
-  // Pagas extra que caen en este mes (aportaciones extraordinarias a la reserva de anuales)
-  const anioAct = anioDe(d.mes);
-  const pagasExtraMes = (d.criterios.pagasExtra || []).filter((pe) => anioAct * 12 + (((n(pe.mes) % 12) + 12) % 12) === d.mes);
-  const aporteExtra = (pe) => n(pe.bruto) * (n(d.criterios.proExtraPct) / 100);
-  const extraHecha = (pe) => (d.provisionExtra || {})[pe.id + "@" + anioAct] != null;
-  // Plan congelado al cerrar el mes anterior: sus cifras mandan sobre las vivas en el ahorro automático de este mes
-  const plan = d.plan && d.plan.mes === d.mes ? d.plan : null;
-  const conPlan = (g) => {
-    if (plan && g.esObjetivo && plan.cuotas && plan.cuotas[g.objetivoId] != null) return { ...g, importe: plan.cuotas[g.objetivoId] };
-    if (plan && g.esAnual && plan.apartarAnual != null) return { ...g, importe: plan.apartarAnual };
-    return g;
-  };
-  const fijosDelMes = fijosEfectivos.map(conPlan);
-  const necesita = (bid) => {
-    const gf = fijosDelMes.filter((f) => f.banco === bid).reduce((a, f) => a + n(f.importe), 0);
-    const gv = d.variables.filter((v) => v.banco === bid).reduce((a, v) => a + n(v.importe), 0);
-    return { gf, gv, total: gf + gv };
-  };
-  const bancoNom = d.criterios.bancoNomina;
-  const totalReparto = d.bancos.reduce((a, b) => a + necesita(b.id).total, 0);
-  const gastosMes = [...fijosDelMes.map((g) => ({ ...g, tipo: "F" })), ...d.variables.map((g) => ({ ...g, tipo: "V" }))];
-  const pagados = gastosMes.filter((g) => (g.pagados || []).includes(d.mes));
-  const totalGastosMes = gastosMes.reduce((a, g) => a + n(g.importe), 0);
-  const pagadoMes = pagados.reduce((a, g) => a + n(g.importe), 0);
-  const margen = ingresoTotalMes - totalGastosMes - totalPuntuales;
-  const togglePago = (id, tipo) => { if (soloLectura) return; upd((c) => {
-    if (String(id).startsWith("extra-")) {
-      const peId = String(id).slice(6);
-      const pe = (c.criterios.pagasExtra || []).find((p) => p.id === peId);
-      if (!pe) return;
-      const clave = peId + "@" + anioDe(c.mes);
-      const aporte = numf(pe.bruto) * (numf(c.criterios.proExtraPct) / 100);
-      c.provisionExtra = c.provisionExtra || {};
-      const bolsaId = c.criterios.proBolsa;
-      const aplica = (delta) => { if (!bolsaId) return; c.bancos.forEach((b) => { const r = (b.reservas || []).find((x) => x.id === bolsaId); if (r) r.importe = Math.max(0, numf(r.importe) + delta); }); };
-      if (c.provisionExtra[clave] != null) { aplica(-numf(c.provisionExtra[clave])); delete c.provisionExtra[clave]; }
-      else { c.provisionExtra[clave] = aporte; aplica(aporte); }
-      return;
-    }
-    if (id === "anual-auto") {
-      const imp = numf(plan && plan.apartarAnual != null ? plan.apartarAnual : apartarAnual);
-      c.provisionPagos = c.provisionPagos || {};
-      const bolsaId = c.criterios.proBolsa;
-      const aplica = (delta) => { if (!bolsaId) return; c.bancos.forEach((b) => { const r = (b.reservas || []).find((x) => x.id === bolsaId); if (r) r.importe = Math.max(0, numf(r.importe) + delta); }); };
-      if (c.provisionPagos[c.mes] != null) { aplica(-numf(c.provisionPagos[c.mes])); delete c.provisionPagos[c.mes]; }
-      else { c.provisionPagos[c.mes] = imp; aplica(imp); }
-      return;
-    }
-    if (String(id).startsWith("obj-")) {
-      const oid = String(id).slice(4);
-      const o = c.objetivos.find((y) => y.id === oid);
-      if (!o) return;
-      o.aportaciones = o.aportaciones || {};
-      if (o.aportaciones[c.mes] != null) { o.ahorrado = numf(o.ahorrado) - numf(o.aportaciones[c.mes]); delete o.aportaciones[c.mes]; }
-      else { const g = fijosDelMes.find((x) => x.id === id); const cuota = numf(g ? g.importe : 0); o.aportaciones[c.mes] = cuota; o.ahorrado = numf(o.ahorrado) + cuota; }
-      return;
-    }
-    const arr = tipo === "F" ? c.fijos : c.variables; const g = arr.find((x) => x.id === id); if (!g) return; g.pagados = g.pagados || []; g.pagados = g.pagados.includes(c.mes) ? g.pagados.filter((m) => m !== c.mes) : [...g.pagados, c.mes];
-  }); };
-  const sig = d.mes + 1;
-  const cerrarYAvanzar = () => upd((c) => {
-    if (!c.cerrados.includes(c.mes)) c.cerrados = [...c.cerrados, c.mes];
-    const cuotas = {}; fijosEfectivos.forEach((g) => { if (g.esObjetivo) cuotas[g.objetivoId] = numf(g.importe); });
-    c.plan = { mes: c.mes + 1, cuotas, apartarAnual: numf(apartarAnual), origen: c.mes };
-    c.mesActivo = c.mes + 1;
-    c.mes = c.mesActivo;
-  });
-  const reabrir = () => upd((c) => { c.cerrados = c.cerrados.filter((m) => m !== c.mes); });
-  const activarMes = () => upd((c) => { c.mesActivo = c.mes; c.cerrados = c.cerrados.filter((m) => m !== c.mes); if (c.plan && c.plan.mes !== c.mes) c.plan = null; });
-
-  return (
-    <>
-      {soloLectura ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 9, background: `${T.warn}0e`, border: `1px solid ${T.warn}44`, borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
-          <Icon n="info" s={15} c={T.warn} />
-          <span style={{ flex: 1, fontFamily: T.ui, fontSize: 11, color: T.mid, lineHeight: 1.4 }}>Solo consulta: el mes activo es <b style={{ color: T.warn }}>{mesLbl(mesActivo)}</b>. Aquí no se modifica nada.</span>
-          <button onClick={activarMes} style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, border: `1px solid ${T.warn}66`, background: "none", color: T.warn, borderRadius: 8, padding: "6px 10px", cursor: "pointer", flexShrink: 0 }}>Activar {mesNom(d.mes)}</button>
-        </div>
-      ) : (
-        <p style={{ fontFamily: T.ui, fontSize: 11.5, color: T.dim, lineHeight: 1.5, margin: "0 0 12px" }}><b style={{ color: T.accent }}>{mesLbl(d.mes)}</b> es el mes activo: lo que marques aquí actualiza tus Datos.{plan && <> El ahorro automático sigue el plan congelado al cerrar {mesNom(plan.origen)}.</>}</p>
-      )}
-
-      <Seccion icon="transfer" titulo="Reparto por banco" abierto={abierto("rep")} onTog={() => togL("rep")}>
-        <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10 }}>{plan ? `Con las cifras congeladas al cerrar ${mesNom(plan.origen)}.` : "Con las cifras actuales (se congelarán al cerrar el mes)."}</div>
-        {d.bancos.map((b) => {
-          const ne = necesita(b.id); const esNom = b.id === bancoNom;
-          const retiene = esNom ? ingresoTotalMes - (totalReparto - ne.total) : 0;
-          return (
-            <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: `1px solid ${T.line}` }}>
-              <Icon n="banco" s={16} c={esNom ? T.accent : T.dim} />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontFamily: T.ui, fontSize: 12.5, fontWeight: 600, color: T.text }}>{b.nombre || "banco"} {esNom && <span style={{ fontFamily: T.mono, fontSize: 9, color: T.accent }}>· entra la nómina</span>}</div>
-                <div style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim }}>{[ne.gf > 0 && `fijos ${eur(ne.gf)}`, ne.gv > 0 && `prescind ${eur(ne.gv)}`].filter(Boolean).join(" · ") || "sin gastos asignados"}</div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                {esNom
-                  ? <><div style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 700, color: T.accent }}>+{eur(ingresoTotalMes)}</div><div style={{ fontFamily: T.mono, fontSize: 9, color: T.dim }}>retiene {eur(retiene)}</div></>
-                  : <><div style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 700, color: ne.total > 0 ? T.warn : T.dim }}>{ne.total > 0 ? "→ " + eur(ne.total) : "—"}</div><div style={{ fontFamily: T.mono, fontSize: 9, color: T.dim }}>transferir</div></>}
-              </div>
-            </div>
-          );
-        })}
-        {!bancoNom && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}><Icon n="info" s={13} c={T.warn} /> Elige en Criterios en qué banco entra la nómina.</div>}
-      </Seccion>
-
-      <Seccion icon="check" titulo="Gastos del mes" extra={`${pagados.length}/${gastosMes.length} · ${eur(pagadoMes)}/${eur(totalGastosMes)}`} abierto={abierto("gas")} onTog={() => togL("gas")}>
-        {gastosMes.length === 0 && <div style={{ fontFamily: T.ui, fontSize: 11.5, color: T.dim, textAlign: "center", padding: "6px 0" }}>Añade gastos mensuales en Datos.</div>}
-        {gastosMes.map((g) => {
-          const ok = (g.pagados || []).includes(d.mes);
-          return (
-            <div key={g.id + g.tipo} onClick={() => togglePago(g.id, g.tipo)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: `1px solid ${T.line}`, cursor: soloLectura ? "default" : "pointer", opacity: soloLectura ? 0.75 : 1 }}>
-              <div style={{ width: 22, height: 22, borderRadius: 7, border: `1.5px solid ${ok ? (g.esObjetivo || g.esAnual ? T.accentSoft : T.accent) : T.border}`, background: ok ? (g.esObjetivo || g.esAnual ? T.accentSoft : T.accent) : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{ok && <Icon n="check" s={13} c="#fff" sw={2.5} />}</div>
-              <span style={{ flex: 1, fontFamily: T.ui, fontSize: 13, color: ok ? T.dim : T.text, textDecoration: ok ? "line-through" : "none" }}>{g.nombre || "(sin nombre)"}</span>
-              {(g.esObjetivo || g.esAnual) && <span style={{ fontFamily: T.ui, fontSize: 8.5, fontWeight: 700, color: T.accentSoft, background: `${T.accentSoft}1e`, borderRadius: 4, padding: "2px 5px", textTransform: "uppercase", letterSpacing: "0.04em" }}>auto</span>}
-              <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim, background: T.surface2, borderRadius: 5, padding: "2px 6px" }}>{nombreBanco(g.banco)}</span>
-              <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 600, color: ok ? T.dim : T.mid, width: 62, textAlign: "right" }}>{eur(g.importe)}</span>
-            </div>
-          );
-        })}
-        <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 8 }}>Marcar una cuota "auto" de objetivo suma a su ahorrado; la provisión de anuales suma a su bolsa (si la hay en Criterios).</div>
-      </Seccion>
-
-      {pagasExtraMes.length > 0 && (
-        <Seccion icon="ingreso" titulo={`Paga extra de ${mesNom(d.mes)}`} extra={eur(pagasExtraMes.reduce((a, pe) => a + (extraHecha(pe) ? aporteExtra(pe) : 0), 0)) + " aportado"} abierto={abierto("ext")} onTog={() => togL("ext")}>
-          <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10, lineHeight: 1.45 }}>Cuando cobres la extra, marca su aportación: se suma a tu bolsa de reserva{d.criterios.proBolsa ? "" : " (elige antes la bolsa en Criterios → prorrateo)"} y el prorrateo mensual se recalcula.</div>
-          {pagasExtraMes.map((pe) => {
-            const hecha = extraHecha(pe);
-            return (
-              <div key={pe.id} onClick={() => togglePago("extra-" + pe.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: `1px solid ${T.line}`, cursor: soloLectura ? "default" : "pointer", opacity: soloLectura ? 0.75 : 1 }}>
-                <div style={{ width: 22, height: 22, borderRadius: 7, border: `1.5px solid ${hecha ? T.accent : T.border}`, background: hecha ? T.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{hecha && <Icon n="check" s={13} c="#fff" sw={2.5} />}</div>
-                <span style={{ flex: 1, fontFamily: T.ui, fontSize: 13, color: hecha ? T.dim : T.text, textDecoration: hecha ? "line-through" : "none" }}>{pe.nombre || "Paga extra"} <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim }}>· {eur(pe.bruto)} × {n(d.criterios.proExtraPct)}%</span></span>
-                <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 700, color: hecha ? T.dim : T.accent, width: 66, textAlign: "right" }}>{eur(aporteExtra(pe))}</span>
-              </div>
-            );
-          })}
-        </Seccion>
-      )}
-
-      {d.anuales.length > 0 && (
-        <Seccion icon="anual" titulo={`Anuales de ${mesNom(d.mes)}`} extra={`${eur(anualesPagadosMes)} pagado`} abierto={abierto("anu")} onTog={() => togL("anu")}>
-          <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10 }}>Registra los pagos de gastos anuales de este mes. Actualizan lo pendiente en Datos y el prorrateo.</div>
-          {d.anuales.map((cat) => cat.conceptos.map((x) => {
-            const pg = pagadoDe(x); const pend = Math.max(0, n(x.importe) - pg);
-            const pagoMes = x.pagos.find((p) => p.mes === d.mes);
-            if (pend <= 0 && !pagoMes) return null;
-            const pct = n(x.importe) > 0 ? Math.min(100, (pg / n(x.importe)) * 100) : 0;
-            return (
-              <div key={x.id} style={{ padding: "8px 0", borderBottom: `1px solid ${T.line}` }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                  <span style={{ flex: 1, fontFamily: T.ui, fontSize: 12.5, color: T.text }}>{x.nombre || "(concepto)"} <span style={{ fontFamily: T.mono, fontSize: 9, color: T.dim }}>· {cat.nombre}</span></span>
-                  {pagoMes ? (soloLectura
-                    ? <span style={{ fontFamily: T.mono, fontSize: 11.5, color: T.accent }}>pagado {eur(pagoMes.importe)}</span>
-                    : <>
-                        <Campo value={pagoMes.importe} sufijo="€" ancho={92} onChange={(v) => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); const p = z.pagos.find((q) => q.mes === c.mes); if (p) p.importe = v; })} />
-                        <Del s={28} onClick={() => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); z.pagos = z.pagos.filter((q) => q.mes !== c.mes); })} />
-                      </>)
-                    : (!soloLectura && <button onClick={() => upd((c) => { const z = c.anuales.find((y) => y.id === cat.id).conceptos.find((w) => w.id === x.id); z.pagos.push({ id: uid(), mes: c.mes, importe: pend }); })} style={{ fontFamily: T.ui, fontSize: 10.5, fontWeight: 700, border: "none", borderRadius: 7, padding: "6px 11px", cursor: "pointer", background: `${T.accent}14`, color: T.accent }}>Pagar {eur(pend)}</button>)}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ flex: 1, height: 4, background: T.surface2, borderRadius: 3, overflow: "hidden" }}><div style={{ width: pct + "%", height: "100%", background: pct >= 100 ? T.accent : T.warn }} /></div>
-                  <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim }}>{eur(pg)}/{eur(x.importe)}</span>
-                </div>
-              </div>
-            );
-          }))}
-        </Seccion>
-      )}
-
-      <Seccion icon="ingreso" titulo={`Ingresos extra de ${mesNom(d.mes)}`} extra={"+" + eur(totalExtraMes)} abierto={abierto("ing")} onTog={() => togL("ing")}>
-        <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10 }}>Ingresos que solo entran este mes (paga extra, venta, devolución…). Suman al margen.</div>
-        {extraMes.map((g) => soloLectura ? (
-          <Fila key={g.id} l={g.nombre || "(sin nombre)"} v={"+" + eur(g.importe)} c={T.accent} />
-        ) : (
-          <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 7 }}>
-            <Campo value={g.nombre} alinear="left" ph="Concepto" onChange={(v) => upd((c) => { c.ingresosMes[mesKey].find((x) => x.id === g.id).nombre = v; })} />
-            <div style={{ flex: 1 }} />
-            <Campo value={g.importe} sufijo="€" ancho={95} onChange={(v) => upd((c) => { c.ingresosMes[mesKey].find((x) => x.id === g.id).importe = v; })} />
-            <Del onClick={() => upd((c) => { c.ingresosMes[mesKey] = c.ingresosMes[mesKey].filter((x) => x.id !== g.id); })} />
-          </div>
-        ))}
-        {!soloLectura && <AddBtn label="Añadir ingreso extra" onClick={() => upd((c) => { c.ingresosMes = c.ingresosMes || {}; c.ingresosMes[mesKey] = c.ingresosMes[mesKey] || []; c.ingresosMes[mesKey].push({ id: uid(), nombre: "", importe: 0 }); })} />}
-      </Seccion>
-
-      <Seccion icon="gasto" titulo={`Puntuales de ${mesNom(d.mes)}`} extra={eur(totalPuntuales)} abierto={abierto("pun")} onTog={() => togL("pun")}>
-        <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10 }}>Gastos que solo ocurren este mes (no se repiten).</div>
-        {puntualesMes.map((g) => soloLectura ? (
-          <Fila key={g.id} l={g.nombre || "(sin nombre)"} v={"−" + eur(g.importe)} c={T.mid} />
-        ) : (
-          <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 7 }}>
-            <Campo value={g.nombre} alinear="left" ph="Concepto" onChange={(v) => upd((c) => { c.puntuales[mesKey].find((x) => x.id === g.id).nombre = v; })} />
-            <div style={{ flex: 1 }} />
-            <Campo value={g.importe} sufijo="€" ancho={95} onChange={(v) => upd((c) => { c.puntuales[mesKey].find((x) => x.id === g.id).importe = v; })} />
-            <Del onClick={() => upd((c) => { c.puntuales[mesKey] = c.puntuales[mesKey].filter((x) => x.id !== g.id); })} />
-          </div>
-        ))}
-        {!soloLectura && <AddBtn label="Añadir gasto puntual" onClick={() => upd((c) => { c.puntuales = c.puntuales || {}; c.puntuales[mesKey] = c.puntuales[mesKey] || []; c.puntuales[mesKey].push({ id: uid(), nombre: "", importe: 0 }); })} />}
-      </Seccion>
-
-      <Seccion icon="shield" titulo="Cierre del mes" extra={(margen >= 0 ? "+" : "") + eur(margen)} abierto={abierto("cie")} onTog={() => togL("cie")}>
-        <Fila l="Ingresos base" v={eur(ingresoMes)} c={T.accent} />
-        {totalExtraMes > 0 && <Fila l="+ Ingresos adicionales" v={"+" + eur(totalExtraMes)} c={T.accent} />}
-        <Fila l="− Gastos del mes" v={"−" + eur(totalGastosMes)} c={T.mid} />
-        {totalPuntuales > 0 && <Fila l="− Puntuales" v={"−" + eur(totalPuntuales)} c={T.mid} />}
-        <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
-          <span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text }}>Margen del mes</span>
-          <span style={{ fontFamily: T.serif, fontSize: 28, color: margen >= 0 ? T.accent : T.neg }}>{margen >= 0 ? "+" : ""}{eur(margen)}</span>
-        </div>
-        {anualesPagadosMes > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, textAlign: "center", marginBottom: 10, lineHeight: 1.4 }}>Además has pagado {eur(anualesPagadosMes)} de anuales este mes: salen de lo apartado, no restan al margen.</div>}
-        {esActivo && !cerrado && (
-          <>
-            <button onClick={cerrarYAvanzar} style={{ width: "100%", padding: "12px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: T.ui, fontSize: 13, fontWeight: 700, background: T.accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-              <Icon n="check" s={16} c="#fff" /> Cerrar {mesLbl(d.mes)} y activar {mesLbl(sig)}
-            </button>
-            <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, textAlign: "center", marginTop: 8, lineHeight: 1.4 }}>Al cerrar se congelan las cuotas y el prorrateo actuales como plan de {mesNom(sig)}.</div>
-          </>
-        )}
-        {esActivo && cerrado && (
-          <button onClick={reabrir} style={{ width: "100%", padding: "12px", borderRadius: 10, border: `1px solid ${T.accent}`, cursor: "pointer", fontFamily: T.ui, fontSize: 13, fontWeight: 700, background: "none", color: T.accent, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            <Icon n="lock" s={16} c={T.accent} /> {mesLbl(d.mes)} cerrado · reabrir
-          </button>
-        )}
-        {soloLectura && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, textAlign: "center" }}>{cerrado ? "Mes cerrado." : "Mes en consulta."} Para modificarlo, actívalo arriba.</div>}
-      </Seccion>
-    </>
-  );
-}
-
-function Titulo({ icon, t }) { return <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.05em", margin: "6px 0 8px", display: "flex", alignItems: "center", gap: 6 }}><Icon n={icon} s={14} c={T.accent} /> {t}</div>; }
 function CritCard({ id, icon, titulo, desc, afecta, abierto, onTog, children }) {
   return (
     <div id={id} style={{ background: T.surface, border: `1px solid ${T.line}`, borderRadius: 12, marginBottom: 10, overflow: "hidden" }}>
@@ -1106,7 +835,7 @@ function CritCard({ id, icon, titulo, desc, afecta, abierto, onTog, children }) 
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <span style={{ fontFamily: T.ui, fontSize: 12.5, fontWeight: 700, color: T.text }}>{titulo}</span>
-            {afecta && <span style={{ fontFamily: T.mono, fontSize: 8.5, fontWeight: 600, color: T.accentSoft, background: `${T.accentSoft}14`, border: `1px solid ${T.accentSoft}33`, borderRadius: 5, padding: "1px 6px", textTransform: "uppercase", letterSpacing: "0.04em" }}>afecta a {afecta}</span>}
+            {afecta && <span style={{ fontFamily: T.mono, fontSize: 8.5, fontWeight: 600, color: T.accentSoft, background: `${T.accentSoft}14`, border: `1px solid ${T.accentSoft}33`, borderRadius: 5, padding: "1px 6px" }}>afecta a {afecta}</span>}
           </div>
           <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 2, lineHeight: 1.4 }}>{desc}</div>
         </div>
@@ -1116,12 +845,12 @@ function CritCard({ id, icon, titulo, desc, afecta, abierto, onTog, children }) 
     </div>
   );
 }
-function CritFila({ titulo, desc, children }) { return <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0" }}><div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 13, color: T.text, fontWeight: 600 }}>{titulo}</div><div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>{desc}</div></div>{children}</div>; }
+function CritFila({ titulo, desc, children }) { return <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0" }}><div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 13, color: T.text, fontWeight: 600 }}>{titulo}</div>{desc ? <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim }}>{desc}</div> : null}</div>{children}</div>; }
 function SubLista({ d, upd, campo, label, total, bancoOpts }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <span style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
+        <span style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid }}>{label}</span>
         <span style={{ fontFamily: T.mono, fontSize: 12, color: T.dim }}>{eur(total)}</span>
       </div>
       {d[campo].map((g) => (
@@ -1133,7 +862,7 @@ function SubLista({ d, upd, campo, label, total, bancoOpts }) {
             <Del onClick={() => upd((c) => { c[campo] = c[campo].filter((x) => x.id !== g.id); })} />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 2 }}>
-            <span style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, textTransform: "uppercase", letterSpacing: "0.05em" }}>paga desde</span>
+            <span style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim }}>paga desde</span>
             <Sel value={g.banco} onChange={(v) => upd((c) => { c[campo].find((x) => x.id === g.id).banco = v; })} opciones={bancoOpts} ancho={150} />
           </div>
         </div>
@@ -1142,77 +871,400 @@ function SubLista({ d, upd, campo, label, total, bancoOpts }) {
     </div>
   );
 }
-function Tarjeta({ label, valor, color, sub, grande }) { return <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 16, padding: grande ? "18px" : "14px 16px", flex: 1, boxShadow: T.shadow }}><div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>{label}</div><div style={{ fontFamily: T.serif, fontSize: grande ? 34 : 24, color: color || T.text, lineHeight: 1 }}>{valor}</div>{sub && <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.dim, marginTop: 6 }}>{sub}</div>}</div>; }
-function Fila({ l, v, c, pad = "6px 0" }) { return <div style={{ display: "flex", justifyContent: "space-between", padding: pad, fontFamily: T.ui, fontSize: 12.5, color: T.mid }}><span style={{ paddingRight: 8 }}>{l}</span><span style={{ fontFamily: T.mono, color: c || T.mid, whiteSpace: "nowrap" }}>{v}</span></div>; }
-function Panel({ children, tono }) { return <div style={{ background: tono ? `${tono}0d` : T.panel, border: `1px solid ${tono ? tono + "33" : T.border}`, borderRadius: 16, padding: "16px 18px", marginBottom: 12, boxShadow: tono ? "none" : T.shadow }}>{children}</div>; }
-function Resumen(x) {
-  if (x.vacio) return <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, textAlign: "center", padding: "40px 20px", lineHeight: 1.6 }}>Cuando añadas tus datos, aquí verás<br />el patrimonio, el disponible y el ahorro.</div>;
-  const gan = x.invValor - x.invInvertido;
+// ───────────────────────── SIMULAR ─────────────────────────
+// Piezas comunes
+function Caja({ children, pad = "18px 18px" }) {
+  return <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 22, padding: pad, marginBottom: 10, boxShadow: T.shadow }}>{children}</div>;
+}
+function Etiqueta({ children, style }) {
+  return <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 600, color: T.dim, marginBottom: 6, ...style }}>{children}</div>;
+}
+// Barra segmentada fina: un todo repartido en partes. El tramo final vacío es lo que queda libre.
+function BarraSeg({ partes, total, alto = 8 }) {
+  const vis = partes.filter((p) => p.valor > 0.5);
+  const tot = Math.max(total || 0, vis.reduce((a, p) => a + p.valor, 0));
+  const usado = vis.reduce((a, p) => a + p.valor, 0);
+  return (
+    <div role="img" aria-label={vis.map((p) => `${p.nombre} ${eur(p.valor)}`).join(", ")} style={{ display: "flex", gap: 2, height: alto, margin: "4px 0 6px" }}>
+      {vis.map((p, i) => <div key={p.key} title={`${p.nombre}: ${eur(p.valor)}`} style={{ width: `${tot > 0 ? (p.valor / tot) * 100 : 0}%`, background: p.color, borderRadius: i === 0 ? "999px 2px 2px 999px" : 2, minWidth: 3 }} />)}
+      {tot - usado > 0.5 && <div style={{ flex: 1, background: T.surface2, borderRadius: vis.length ? "2px 999px 999px 2px" : 999 }} />}
+    </div>
+  );
+}
+function FilaLeyenda({ color, nombre, sub, valor, children }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: `1px solid ${T.line}` }}>
+      {color != null && <span style={{ width: 10, height: 10, borderRadius: 3, background: color, flexShrink: 0, boxShadow: color === "transparent" ? `inset 0 0 0 1.5px ${T.dim}` : "none" }} />}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontFamily: T.ui, fontSize: 13, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{nombre}</div>
+        {sub && <div style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, marginTop: 2, lineHeight: 1.35 }}>{sub}</div>}
+      </div>
+      {children}
+      {valor != null && <div style={{ fontFamily: T.mono, fontSize: 13, color: T.text, fontVariantNumeric: "tabular-nums", textAlign: "right", whiteSpace: "nowrap" }}>{valor}</div>}
+    </div>
+  );
+}
+function Segmentos({ valor, opciones, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 4, background: T.surface2, borderRadius: 999, padding: 4, marginBottom: 12 }}>
+      {opciones.map(([k, l]) => (
+        <button key={k} onClick={() => onChange(k)} style={{ flex: 1, border: "none", borderRadius: 999, padding: "9px 8px", cursor: "pointer", fontFamily: T.ui, fontSize: 12.5, fontWeight: 600, background: valor === k ? T.panel : "transparent", color: valor === k ? T.text : T.dim, boxShadow: valor === k ? T.shadow : "none" }}>{l}</button>
+      ))}
+    </div>
+  );
+}
+function BotonPill({ onClick, children, tono = "primario" }) {
+  const prim = tono === "primario";
+  return <button onClick={onClick} style={{ flex: 1, border: prim ? "none" : `1px solid ${T.border}`, borderRadius: 999, padding: "12px 14px", cursor: "pointer", fontFamily: T.ui, fontSize: 13, fontWeight: 700, background: prim ? T.accent : "transparent", color: prim ? T.onAccent : tono === "peligro" ? T.neg : T.mid }}>{children}</button>;
+}
+
+function Simular(props) {
+  const [vista, setVista] = useState("plan");
+  const anioPlan = anioDe(nuevoMes()) + 1;
   return (
     <>
-      <p style={{ fontFamily: T.ui, fontSize: 11.5, color: T.dim, lineHeight: 1.5, margin: "0 0 14px" }}>Solo lectura. Todo sale de <b style={{ color: T.mid }}>Datos</b>.</p>
-      <Tarjeta grande label="Patrimonio neto" valor={eur(x.patrimonio)} color={T.accent} sub={`${eur(x.saldoTotal)} bancos · ${eur(x.invValor)} inversión${x.inmueblesTotal ? " · " + eur(x.inmueblesTotal) + " inmuebles" : ""}${x.deudasTotal ? " − " + eur(x.deudasTotal) + " deuda" : ""}${x.compartidas.length ? " · incluye " + eur(x.compSaldoMio) + " de compartidas" : ""}`} />
-      <div style={{ height: 12 }} />
-      <Panel>
-        <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}><Icon n="shield" s={16} c={T.accent} /> Dinero disponible de verdad</div>
-        <Fila l={x.compartidas.length ? "Saldo en cuentas propias" : "Saldo total en bancos"} v={eur(x.saldoPropio)} />
-        <Fila l="− Bolsas de reserva" v={"−" + eur(x.reservasPropias)} c={T.dim} />
-        <Fila l={`− Fondo emergencia (${x.mesesEmergencia}m fijos)`} v={"−" + eur(x.fondoEmergencia)} c={T.warn} />
-        <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text }}>Disponible</span><span style={{ fontFamily: T.serif, fontSize: 26, color: x.disponiblePropio >= 0 ? T.accent : T.neg }}>{eur(x.disponiblePropio)}</span></div>
-        {x.compartidas.length > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 8, lineHeight: 1.4 }}>Solo tus cuentas propias. Las compartidas van aparte, abajo.</div>}
-      </Panel>
-      {x.compartidas.length > 0 && (
-        <Panel>
-          <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, display: "flex", alignItems: "center", gap: 8 }}><Icon n="compartida" s={16} c={T.accent} /> Cuentas compartidas · tu parte</div>
-          <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, marginBottom: 10, lineHeight: 1.45 }}>Tu 50% de las cuentas comunes. Cuenta para tu patrimonio, pero su uso es conjunto, así que no entra en el disponible de arriba.</div>
-          {x.compartidas.map((cta) => (
-            <div key={cta.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "5px 0" }}>
-              <span style={{ fontFamily: T.ui, fontSize: 12.5, color: T.mid }}>{cta.nombre} <span style={{ fontFamily: T.mono, fontSize: 9.5, color: T.dim }}>· saldo {eur(cta.saldo)}</span></span>
-              <span style={{ fontFamily: T.mono, fontSize: 12.5, fontWeight: 600, color: T.text }}>{eur(cta.dispMio)}</span>
+      <Segmentos valor={vista} onChange={setVista} opciones={[["plan", `Plan ${anioPlan}`], ["extra", "Ingreso extra"]]} />
+      {vista === "plan" ? <PlanAnual {...props} anioPlan={anioPlan} /> : <SimExtra {...props} />}
+    </>
+  );
+}
+
+// ───────── Ingreso extraordinario ─────────
+// Orden de reparto sugerido: lo que quieras gastar → fondo de emergencia → anuales pendientes
+// → deudas cuyo interés supera la rentabilidad esperada → objetivos (más cercanos primero) → inversión.
+function mesesParaSaldar(S, tin, cuota) {
+  if (S <= 0) return 0;
+  const i = numf(tin) / 100 / 12;
+  if (cuota <= 0) return Infinity;
+  if (i <= 0) return S / cuota;
+  const arg = 1 - (S * i) / cuota;
+  return arg > 0 ? -Math.log(arg) / Math.log(1 + i) : Infinity;
+}
+function SimExtra({ d, ctx }) {
+  const [importe, setImporte] = useState("2000");
+  const [rent, setRent] = useState("5");
+  const [manual, setManual] = useState({});
+  const X = Math.max(0, numf(importe));
+  const r = numf(rent);
+
+  const huecoFondo = Math.max(0, -ctx.disponiblePropio);
+  const huecoAnuales = Math.max(0, ctx.anualPendiente - ctx.reservaBolsa - ctx.extrasFuturas);
+  const deudas = (d.deudas || []).map((x) => ({ x, S: saldoDeuda(x, d.mes), a: analizarDeuda(x) })).filter((z) => z.S > 1 && z.a.cuota > 0).sort((p, q) => numf(q.x.tin) - numf(p.x.tin));
+  const objs = d.objetivos.filter((o) => numf(o.meta) - numf(o.ahorrado) > 0).sort((a, b) => numf(a.meses) - numf(b.meses));
+
+  const destinos = [
+    { key: "gastar", grupo: "Para gastar", color: T.dim, hueco: 0, sug: false },
+    ...(huecoFondo > 0 ? [{ key: "fondo", grupo: "Fondo de emergencia", nombre: "Fondo de emergencia", color: T.sCocoa, hueco: huecoFondo, sug: true }] : []),
+    ...(huecoAnuales > 0 ? [{ key: "anuales", grupo: "Gastos anuales", nombre: "Gastos anuales", color: T.sAzul, hueco: huecoAnuales, sug: true }] : []),
+    ...deudas.filter((z) => numf(z.x.tin) > r).map((z) => ({ key: "deuda-" + z.x.id, grupo: "Deuda", nombre: z.x.nombre || "Deuda", color: T.sOcre, hueco: z.S, z, sug: true })),
+    ...objs.map((o) => ({ key: "obj-" + o.id, grupo: "Objetivos", nombre: o.nombre || "Objetivo", color: T.sVerde, hueco: numf(o.meta) - numf(o.ahorrado), o, sug: true })),
+    ...deudas.filter((z) => numf(z.x.tin) <= r).map((z) => ({ key: "deuda-" + z.x.id, grupo: "Deuda", nombre: z.x.nombre || "Deuda", color: T.sOcre, hueco: z.S, z, sug: false })),
+    { key: "inversion", grupo: "Inversión", nombre: "Inversión", color: T.sCiruela, hueco: Infinity, sug: true },
+  ];
+  const sugerido = {};
+  let resto = X - destinos.reduce((a, ds) => a + (manual[ds.key] != null ? Math.max(0, numf(manual[ds.key])) : 0), 0);
+  destinos.forEach((ds) => { if (manual[ds.key] != null) return; const v = ds.sug ? Math.min(Math.max(0, resto), ds.hueco) : 0; sugerido[ds.key] = v; resto -= v; });
+  const val = (k) => (manual[k] != null ? Math.max(0, numf(manual[k])) : sugerido[k] || 0);
+  const asignado = destinos.reduce((a, ds) => a + val(ds.key), 0);
+  const dif = X - asignado;
+
+  // barra por grupo, en orden fijo
+  const grupos = [];
+  destinos.forEach((ds) => { const g = grupos.find((x) => x.nombre === ds.grupo); if (g) g.valor += val(ds.key); else grupos.push({ key: ds.grupo, nombre: ds.grupo, color: ds.color, valor: val(ds.key) }); });
+
+  const efecto = (ds) => {
+    const v = val(ds.key);
+    if (ds.key === "gastar") return null;
+    if (ds.key === "fondo") return v >= ds.hueco ? "Queda cubierto" : `Faltan ${eur(ds.hueco - v)} para cubrirlo`;
+    if (ds.key === "anuales") { const nuevo = red(Math.max(0, ds.hueco - v) / ctx.mesesRest, ctx.proRedondeo); return `Apartado mensual ${eur(ctx.apartarAnual)} → ${eur(nuevo)}`; }
+    if (ds.z) {
+      const { S, a } = ds.z; const n0 = mesesParaSaldar(S, ds.z.x.tin, a.cuota);
+      if (v <= 0 || !isFinite(n0)) return `TIN ${numf(ds.z.x.tin)}% · quedan ${Math.round(n0)} cuotas`;
+      const n1 = mesesParaSaldar(S - v, ds.z.x.tin, a.cuota);
+      const ahorro = a.cuota * n0 - (a.cuota * n1 + v);
+      const inv = v * (Math.pow(1 + r / 100, n0 / 12) - 1);
+      return `${Math.round(n0 - n1)} cuotas menos · ${eur(ahorro)} menos de intereses · invertido ≈ +${eur(inv)}`;
+    }
+    if (ds.o) {
+      const meses = Math.max(1, numf(ds.o.meses)); const falta = ds.hueco - v;
+      if (falta <= 0) return "Completado";
+      return `Cuota ${eur(red(ds.hueco / meses, 50))} → ${eur(red(falta / meses, 50))}/mes`;
+    }
+    if (ds.key === "inversion") return v > 0 ? `≈ +${eur(v * (Math.pow(1 + r / 100, 10) - 1))} en 10 años al ${r}%` : null;
+    return null;
+  };
+
+  return (
+    <>
+      <Caja>
+        <Etiqueta>Ingreso extra</Etiqueta>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 6, borderBottom: `1px solid ${T.border}`, paddingBottom: 6 }}>
+          <input aria-label="Importe del ingreso extra" value={importe} onChange={(e) => setImporte(e.target.value)} inputMode="decimal" style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: T.text, fontFamily: T.serif, fontSize: 40, lineHeight: 1.1, padding: 0 }} />
+          <span style={{ fontFamily: T.serif, fontSize: 28, color: T.dim }}>€</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+          <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 11 }}>Rentabilidad esperada</Etiqueta><Campo value={rent} sufijo="%" ancho="100%" onChange={(v) => setRent(v)} /></div>
+        </div>
+      </Caja>
+
+      <Caja>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+          <div style={{ fontFamily: T.serif, fontSize: 20, color: T.text }}>Reparto</div>
+          {Object.keys(manual).length > 0 && <button onClick={() => setManual({})} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>Volver a la sugerencia</button>}
+        </div>
+        <BarraSeg partes={grupos} total={X} />
+        {destinos.map((ds) => (
+          <FilaLeyenda key={ds.key} color={ds.color} nombre={ds.nombre || ds.grupo} sub={efecto(ds)}>
+            <Campo value={manual[ds.key] != null ? manual[ds.key] : String(Math.round(val(ds.key)))} sufijo="€" ancho={98} onChange={(v) => setManual((m) => ({ ...m, [ds.key]: v }))} />
+          </FilaLeyenda>
+        ))}
+        {Math.abs(dif) >= 1 && <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 600, color: dif > 0 ? T.warn : T.neg, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>{dif > 0 ? `Sin asignar ${eur(dif)}` : `Te pasas ${eur(-dif)}`}</div>}
+      </Caja>
+      <div style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, textAlign: "center", padding: "2px 12px 8px", lineHeight: 1.5 }}>Simulación. No cambia tus datos.</div>
+    </>
+  );
+}
+
+// ───────── Plan anual ─────────
+// Un borrador del año siguiente, copiado de tus datos y proyectado a 1 de enero. Se edita sin tocar los datos reales.
+const clonar = (x) => JSON.parse(JSON.stringify(x == null ? null : x));
+function planDesde(d, ctx, anio) {
+  const k = Math.max(0, anio * 12 - d.mes); // meses que faltan hasta el 1 de enero de ese año
+  const objetivos = clonar(d.objetivos).map((o) => {
+    const meses = Math.max(1, numf(o.meses)); const falta = Math.max(0, numf(o.meta) - numf(o.ahorrado));
+    const cuota = red(falta / meses, 50); const aporta = Math.min(falta, cuota * Math.min(k, meses));
+    return { ...o, ahorrado: Math.round(numf(o.ahorrado) + aporta), meses: Math.max(1, meses - k) };
+  }).filter((o) => numf(o.meta) - numf(o.ahorrado) > 0);
+  // Reserva de anuales estimada a 1 de enero: lo que hay + lo que falta por apartar este año − lo que falta por pagar
+  const mesesAporteRest = d.mes % 12 <= d.criterios.proMesLimite ? d.criterios.proMesLimite - (d.mes % 12) + 1 : 0;
+  const reserva = Math.max(0, Math.round(ctx.reservaBolsa + ctx.apartarAnual * mesesAporteRest + ctx.extrasFuturas - ctx.anualPendiente));
+  return {
+    anio, ajIngresos: 0, ajGastos: 0,
+    ingresos: clonar(d.ingresos), pagasExtra: clonar(d.criterios.pagasExtra || []), extraPct: numf(d.criterios.proExtraPct),
+    fijos: clonar(d.fijos).map((g) => ({ id: g.id, nombre: g.nombre, importe: g.importe, banco: g.banco })),
+    variables: clonar(d.variables).map((g) => ({ id: g.id, nombre: g.nombre, importe: g.importe, banco: g.banco })),
+    anuales: clonar(d.anuales).map((c) => ({ id: c.id, nombre: c.nombre, conceptos: c.conceptos.map((x) => ({ id: x.id, nombre: x.nombre, importe: x.importe })) })),
+    objetivos, reserva, mesLimite: numf(d.criterios.proMesLimite), redondeo: numf(d.criterios.proRedondeo) || 50,
+    bancoNomina: d.criterios.bancoNomina, bancoAnual: d.criterios.autoAnualBanco || d.criterios.bancoNomina,
+  };
+}
+function calcPlan(p) {
+  const s = (arr) => (arr || []).reduce((a, x) => a + numf(x.importe), 0);
+  const aI = 1 + numf(p.ajIngresos) / 100, aG = 1 + numf(p.ajGastos) / 100;
+  const ingMes = s(p.ingresos) * aI;
+  const extras = (p.pagasExtra || []).reduce((a, x) => a + numf(x.bruto), 0) * aI;
+  const ingAnio = ingMes * 12 + extras;
+  const fijosMes = s(p.fijos) * aG, presMes = s(p.variables) * aG;
+  const anualesBruto = (p.anuales || []).reduce((a, c) => a + s(c.conceptos), 0) * aG;
+  const aporteExtras = extras * (numf(p.extraPct) / 100);
+  const mesesAporte = Math.min(12, Math.max(1, Math.round(numf(p.mesLimite)) + 1));
+  const necesita = Math.max(0, anualesBruto - numf(p.reserva));
+  const usoExtras = Math.min(aporteExtras, necesita);
+  const aporteMes = red(Math.max(0, necesita - usoExtras) / mesesAporte, numf(p.redondeo) || 50);
+  const objs = (p.objetivos || []).map((o) => { const meses = Math.max(1, numf(o.meses)); const falta = Math.max(0, numf(o.meta) - numf(o.ahorrado)); const cuota = red(falta / meses, 50); return { ...o, cuota, anio: Math.min(falta, cuota * Math.min(12, meses)) }; });
+  const objMes = objs.reduce((a, o) => a + o.cuota, 0);
+  const objAnio = objs.reduce((a, o) => a + o.anio, 0);
+  const fijosAnio = fijosMes * 12, presAnio = presMes * 12;
+  const anualesAnio = aporteMes * mesesAporte + usoExtras;
+  const libreAnio = ingAnio - fijosAnio - presAnio - anualesAnio - objAnio;
+  const margenMes = ingMes - fijosMes - presMes - aporteMes - objMes;
+  // transferencias mensuales por banco (primeros meses del año, con aporte a anuales)
+  const porBanco = {};
+  const suma = (b, v) => { if (!b) b = "_"; porBanco[b] = (porBanco[b] || 0) + v; };
+  (p.fijos || []).forEach((g) => suma(g.banco, numf(g.importe) * aG));
+  (p.variables || []).forEach((g) => suma(g.banco, numf(g.importe) * aG));
+  objs.forEach((o) => suma(o.banco, o.cuota));
+  suma(p.bancoAnual, aporteMes);
+  return { ingMes, extras, ingAnio, fijosMes, presMes, anualesBruto, aporteMes, mesesAporte, usoExtras, objs, objMes, objAnio, fijosAnio, presAnio, anualesAnio, libreAnio, margenMes, porBanco, necesita };
+}
+
+function ListaPlan({ items, onCambio, onBorrar, onAnadir, conBanco, bancoOpts, etiquetaAnadir }) {
+  return (
+    <>
+      {items.map((x) => (
+        <div key={x.id} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+          <Campo value={x.nombre} alinear="left" ph="Concepto" onChange={(v) => onCambio(x.id, "nombre", v)} />
+          {conBanco && <Sel value={x.banco || ""} onChange={(v) => onCambio(x.id, "banco", v || null)} opciones={bancoOpts} ancho={96} />}
+          <Campo value={x.importe} sufijo="€" ancho={92} onChange={(v) => onCambio(x.id, "importe", v)} />
+          <Del s={26} onClick={() => onBorrar(x.id)} />
+        </div>
+      ))}
+      <button onClick={onAnadir} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "4px 0 2px" }}>{etiquetaAnadir || "Añadir"}</button>
+    </>
+  );
+}
+function GrupoPlan({ titulo, total, abierto, onTog, children }) {
+  return (
+    <div style={{ borderTop: `1px solid ${T.line}` }}>
+      <div onClick={onTog} style={{ display: "flex", alignItems: "center", gap: 8, padding: "13px 0", cursor: "pointer" }}>
+        <span style={{ flex: 1, fontFamily: T.ui, fontSize: 13.5, fontWeight: 600, color: T.text }}>{titulo}</span>
+        {total != null && <span style={{ fontFamily: T.mono, fontSize: 12.5, color: T.mid }}>{total}</span>}
+        <div style={{ transform: abierto ? "rotate(180deg)" : "none", transition: "transform 0.2s", display: "flex" }}><Icon n="chevron" s={14} c={T.dim} /></div>
+      </div>
+      {abierto && <div style={{ paddingBottom: 12 }}>{children}</div>}
+    </div>
+  );
+}
+
+function PlanAnual({ d, upd, ctx, anioPlan }) {
+  const [ab, setAb] = useState({});
+  const tg = (k) => setAb((s) => ({ ...s, [k]: !s[k] }));
+  const p = d.planAnual && d.planAnual.anio === anioPlan ? d.planAnual : null;
+  const crear = () => upd((c) => { c.planAnual = planDesde(c, ctx, anioPlan); });
+  if (!p) {
+    return (
+      <Caja pad="26px 22px">
+        <div style={{ fontFamily: T.serif, fontSize: 28, color: T.text, lineHeight: 1.1, marginBottom: 8 }}>Plan {anioPlan}</div>
+        <div style={{ fontFamily: T.ui, fontSize: 13, color: T.mid, lineHeight: 1.55, marginBottom: 18 }}>Parte de tus datos actuales, proyectados a 1 de enero. Ajústalo sin tocar nada real.</div>
+        <div style={{ display: "flex" }}><BotonPill onClick={crear}>Crear plan {anioPlan}</BotonPill></div>
+      </Caja>
+    );
+  }
+  const P = calcPlan(p);
+  const A = calcPlan(planDesde(d, ctx, anioDe(d.mes))); // año en curso, a año completo, como referencia
+  const updP = (fn) => upd((c) => { fn(c.planAnual); });
+  const editar = (lista) => (id, campo, v) => updP((pp) => { const x = pp[lista].find((y) => y.id === id); if (x) x[campo] = v; });
+  const borrar = (lista) => (id) => updP((pp) => { pp[lista] = pp[lista].filter((y) => y.id !== id); });
+  const anadir = (lista, extra = {}) => () => updP((pp) => { pp[lista].push({ id: uid(), nombre: "", importe: 0, ...extra }); });
+  const delta = (a, b) => { const x = Math.round(a - b); if (Math.abs(x) < 1) return null; return `${x > 0 ? "+" : "−"}${eur(Math.abs(x))} vs ${anioPlan - 1}`; };
+  const pct = (v) => (P.ingAnio > 0 ? Math.round((v / P.ingAnio) * 100) + "%" : "");
+  const partes = [
+    { key: "fijos", nombre: "Gastos fijos", color: T.sCocoa, valor: P.fijosAnio, dif: delta(P.fijosAnio, A.fijosAnio) },
+    { key: "anuales", nombre: "Gastos anuales", color: T.sAzul, valor: P.anualesAnio, dif: [delta(P.anualesBruto, A.anualesBruto), numf(p.reserva) > 0 ? `${eur(numf(p.reserva))} ya en reserva` : null].filter(Boolean).join(" · ") || null },
+    { key: "pres", nombre: "Prescindibles", color: T.sOcre, valor: P.presAnio, dif: delta(P.presAnio, A.presAnio) },
+    { key: "obj", nombre: "Objetivos", color: T.sVerde, valor: P.objAnio, dif: delta(P.objAnio, A.objAnio) },
+  ];
+  const aplicar = () => {
+    if (!confirm(`¿Aplicar el plan ${anioPlan} a tus datos? Se sustituyen ingresos, gastos mensuales, gastos anuales, objetivos y pagas extra. Exporta antes una copia si quieres conservar la situación actual.`)) return;
+    upd((c) => {
+      const aI = 1 + numf(p.ajIngresos) / 100, aG = 1 + numf(p.ajGastos) / 100;
+      const r2 = (v) => Math.round(numf(v) * 100) / 100;
+      const viejoF = Object.fromEntries((c.fijos || []).map((g) => [g.id, g])), viejoV = Object.fromEntries((c.variables || []).map((g) => [g.id, g]));
+      c.ingresos = clonar(p.ingresos).map((g) => ({ ...g, importe: r2(numf(g.importe) * aI) }));
+      c.fijos = clonar(p.fijos).map((g) => ({ ...(viejoF[g.id] || { pagados: [] }), ...g, importe: r2(numf(g.importe) * aG) }));
+      c.variables = clonar(p.variables).map((g) => ({ ...(viejoV[g.id] || { pagados: [] }), ...g, importe: r2(numf(g.importe) * aG) }));
+      const pagosDe = {}; (c.anuales || []).forEach((cat) => cat.conceptos.forEach((x) => { pagosDe[x.id] = x.pagos || []; }));
+      c.anuales = clonar(p.anuales).map((cat) => ({ ...cat, conceptos: cat.conceptos.map((x) => ({ ...x, importe: r2(numf(x.importe) * aG), pagos: pagosDe[x.id] || [] })) }));
+      const viejoO = Object.fromEntries((c.objetivos || []).map((o) => [o.id, o]));
+      c.objetivos = clonar(p.objetivos).map((o) => ({ ...(viejoO[o.id] || {}), ...o }));
+      c.criterios.pagasExtra = clonar(p.pagasExtra).map((x) => ({ ...x, bruto: r2(numf(x.bruto) * aI) }));
+      c.criterios.proExtraPct = numf(p.extraPct);
+      c.criterios.proMesLimite = Math.round(numf(p.mesLimite));
+      c.planAnual = null;
+    });
+  };
+  const rehacer = () => { if (confirm("¿Rehacer el plan desde tus datos actuales? Se pierden los cambios del plan.")) crear(); };
+  const borrarPlan = () => { if (confirm("¿Borrar el plan?")) upd((c) => { c.planAnual = null; }); };
+  const bancos = Object.entries(P.porBanco).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]);
+
+  return (
+    <>
+      <Caja>
+        <Etiqueta>Te quedan al mes en {anioPlan}</Etiqueta>
+        <div style={{ fontFamily: T.serif, fontSize: 44, lineHeight: 1.05, color: P.margenMes >= 0 ? T.text : T.neg, letterSpacing: "-0.5px" }}>{eur(P.margenMes)}</div>
+        <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, marginTop: 6 }}>{eur(P.libreAnio)} libres en el año</div>
+        <div style={{ height: 14 }} />
+        <BarraSeg partes={partes} total={P.ingAnio} />
+        {partes.map((x) => <FilaLeyenda key={x.key} color={x.color} nombre={x.nombre} sub={x.dif} valor={<>{eur(x.valor)} <span style={{ color: T.dim, fontSize: 11 }}>{pct(x.valor)}</span></>} />)}
+        <FilaLeyenda color="transparent" nombre="Libre" valor={<>{eur(P.libreAnio)} <span style={{ color: T.dim, fontSize: 11 }}>{pct(P.libreAnio)}</span></>} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "10px 0 0", borderTop: `1px solid ${T.line}` }}>
+          <span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.text }}>Ingresos del año</span>
+          <span style={{ fontFamily: T.mono, fontSize: 13, color: T.text, textAlign: "right" }}>{eur(P.ingAnio)}{delta(P.ingAnio, A.ingAnio) && <span style={{ display: "block", fontFamily: T.ui, fontSize: 11, color: T.dim }}>{delta(P.ingAnio, A.ingAnio)}</span>}</span>
+        </div>
+      </Caja>
+
+      <Caja>
+        <div style={{ fontFamily: T.serif, fontSize: 20, color: T.text, marginBottom: 4 }}>Cada mes</div>
+        <FilaLeyenda color={T.sAzul} nombre="Apartar para anuales" sub={`De enero a ${MESES[P.mesesAporte - 1]}${P.usoExtras > 0 ? ` · las extras cubren ${eur(P.usoExtras)}` : ""}`} valor={eur(P.aporteMes)} />
+        <FilaLeyenda color={T.sVerde} nombre="Objetivos" valor={eur(P.objMes)} />
+        {bancos.length > 0 && <Etiqueta style={{ marginTop: 14 }}>Necesita cada banco</Etiqueta>}
+        {bancos.map(([b, v]) => <FilaLeyenda key={b} color={null} nombre={b === "_" ? "Sin banco" : ctx.nombreBanco(b)} sub={b === p.bancoNomina ? "Se queda: entra la nómina" : null} valor={eur(v)} />)}
+      </Caja>
+
+      <Caja pad="6px 18px 8px">
+        <GrupoPlan titulo="Supuestos" abierto={!!ab.sup} onTog={() => tg("sup")}>
+          <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
+            <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 11 }}>Subida de ingresos</Etiqueta><Campo value={p.ajIngresos} sufijo="%" ancho="100%" onChange={(v) => updP((pp) => { pp.ajIngresos = v; })} /></div>
+            <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 11 }}>Subida de gastos</Etiqueta><Campo value={p.ajGastos} sufijo="%" ancho="100%" onChange={(v) => updP((pp) => { pp.ajGastos = v; })} /></div>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 11 }}>Reserva a 1 de enero</Etiqueta><Campo value={p.reserva} sufijo="€" ancho="100%" onChange={(v) => updP((pp) => { pp.reserva = v; })} /></div>
+            <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 11 }}>Apartar hasta</Etiqueta><Sel value={Math.round(numf(p.mesLimite))} onChange={(v) => updP((pp) => { pp.mesLimite = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} ancho="100%" /></div>
+          </div>
+        </GrupoPlan>
+        <GrupoPlan titulo="Ingresos" total={`${eur(P.ingMes)}/mes`} abierto={!!ab.ing} onTog={() => tg("ing")}>
+          <ListaPlan items={p.ingresos} onCambio={editar("ingresos")} onBorrar={borrar("ingresos")} onAnadir={anadir("ingresos")} etiquetaAnadir="Añadir ingreso" />
+          <Etiqueta style={{ marginTop: 12 }}>Pagas extra · {numf(p.extraPct)}% a anuales</Etiqueta>
+          {p.pagasExtra.map((x) => (
+            <div key={x.id} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+              <Campo value={x.nombre} alinear="left" ph="Paga extra" onChange={(v) => updP((pp) => { pp.pagasExtra.find((y) => y.id === x.id).nombre = v; })} />
+              <Sel value={((numf(x.mes) % 12) + 12) % 12} onChange={(v) => updP((pp) => { pp.pagasExtra.find((y) => y.id === x.id).mes = parseInt(v); })} opciones={MESES.map((m, i) => ({ v: i, l: m }))} ancho={70} />
+              <Campo value={x.bruto} sufijo="€" ancho={92} onChange={(v) => updP((pp) => { pp.pagasExtra.find((y) => y.id === x.id).bruto = v; })} />
+              <Del s={26} onClick={() => updP((pp) => { pp.pagasExtra = pp.pagasExtra.filter((y) => y.id !== x.id); })} />
             </div>
           ))}
-          <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text }}>Tu parte disponible</span><span style={{ fontFamily: T.serif, fontSize: 22, color: T.accent }}>{eur(x.compDispMio)}</span></div>
-        </Panel>
-      )}
-      {(x.inmueblesTotal > 0 || x.deudasDetalle.length > 0) && (
-        <Panel>
-          <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}><Icon n="casa" s={16} c={T.accent} /> Patrimonio · {x.mesLabel}</div>
-          <Fila l="Saldo en bancos" v={eur(x.saldoTotal)} />
-          <Fila l="+ Inversiones" v={"+" + eur(x.invValor)} c={T.mid} />
-          {x.inmueblesTotal > 0 && <Fila l="+ Inmuebles" v={"+" + eur(x.inmueblesTotal)} c={T.mid} />}
-          {x.deudasDetalle.map((dd) => (
-            <Fila key={dd.id} l={`− ${dd.nombre}${dd.cuota > 0 ? ` (−${eur(dd.cuota)}/mes)` : ""}`} v={"−" + eur(dd.saldo)} c={T.neg} />
+          <button onClick={() => updP((pp) => { pp.pagasExtra.push({ id: uid(), nombre: "", mes: 5, bruto: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "4px 0 2px" }}>Añadir paga extra</button>
+        </GrupoPlan>
+        <GrupoPlan titulo="Gastos fijos" total={`${eur(P.fijosMes)}/mes`} abierto={!!ab.fij} onTog={() => tg("fij")}>
+          <ListaPlan items={p.fijos} conBanco bancoOpts={ctx.bancoOptsN} onCambio={editar("fijos")} onBorrar={borrar("fijos")} onAnadir={anadir("fijos", { banco: p.bancoNomina || null })} etiquetaAnadir="Añadir gasto fijo" />
+        </GrupoPlan>
+        <GrupoPlan titulo="Prescindibles" total={`${eur(P.presMes)}/mes`} abierto={!!ab.pre} onTog={() => tg("pre")}>
+          <ListaPlan items={p.variables} conBanco bancoOpts={ctx.bancoOptsN} onCambio={editar("variables")} onBorrar={borrar("variables")} onAnadir={anadir("variables", { banco: p.bancoNomina || null })} etiquetaAnadir="Añadir prescindible" />
+        </GrupoPlan>
+        <GrupoPlan titulo="Gastos anuales" total={`${eur(P.anualesBruto)}/año`} abierto={!!ab.anu} onTog={() => tg("anu")}>
+          {p.anuales.map((cat) => (
+            <div key={cat.id} style={{ marginBottom: 10 }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+                <Campo value={cat.nombre} alinear="left" ph="Bloque" onChange={(v) => updP((pp) => { pp.anuales.find((y) => y.id === cat.id).nombre = v; })} />
+                <Del s={26} onClick={() => updP((pp) => { pp.anuales = pp.anuales.filter((y) => y.id !== cat.id); })} />
+              </div>
+              <div style={{ paddingLeft: 10, borderLeft: `2px solid ${T.line}` }}>
+                <ListaPlan items={cat.conceptos}
+                  onCambio={(id, campo, v) => updP((pp) => { const x = pp.anuales.find((y) => y.id === cat.id).conceptos.find((z) => z.id === id); if (x) x[campo] = v; })}
+                  onBorrar={(id) => updP((pp) => { const cc = pp.anuales.find((y) => y.id === cat.id); cc.conceptos = cc.conceptos.filter((z) => z.id !== id); })}
+                  onAnadir={() => updP((pp) => { pp.anuales.find((y) => y.id === cat.id).conceptos.push({ id: uid(), nombre: "", importe: 0 }); })}
+                  etiquetaAnadir="Añadir concepto" />
+              </div>
+            </div>
           ))}
-          <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text }}>Patrimonio neto</span><span style={{ fontFamily: T.serif, fontSize: 26, color: T.accent }}>{eur(x.patrimonio)}</span></div>
-          {x.cuotasDeuda > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 8, lineHeight: 1.45 }}>La deuda baja {eur(x.cuotasDeuda)} cada mes: al cambiar de mes, el patrimonio neto sube esa cantidad automáticamente.</div>}
-        </Panel>
-      )}
-      <Panel tono={T.accent}>
-        <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>A apartar para anuales · se congelará al cerrar {x.mesLabel}</div>
-        <Fila l="Pendiente del año" v={eur(x.anualPendiente)} pad="4px 0" />
-        <Fila l={"− Bolsa" + (x.bolsaLabel ? " (" + x.bolsaLabel + ")" : "")} v={"−" + eur(x.reservaBolsa)} c={T.dim} pad="4px 0" />
-        <Fila l="− Parte de la paga extra" v={"−" + eur(x.extraFactor)} c={T.dim} pad="4px 0" />
-        <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontFamily: T.mono, fontSize: 10, color: T.dim }}>÷ {x.mesesRest} meses restantes</span><span style={{ fontFamily: T.serif, fontSize: 28, color: T.accent }}>{eur(x.apartarAnual)}</span></div>
-      </Panel>
-      <Panel>
-        <div style={{ fontFamily: T.ui, fontSize: 12, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}><Icon n="ingreso" s={16} c={T.accent} /> Flujo mensual</div>
-        <Fila l="Ingresos" v={eur(x.ingresoMes)} c={T.accent} />
-        <Fila l="− Gastos (fijos + prescindibles)" v={"−" + eur(x.gastoCorriente)} c={T.mid} />
-        <div style={{ height: 1, background: T.line, margin: "8px 0" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: T.text }}>Te queda libre</span><span style={{ fontFamily: T.serif, fontSize: 26, color: x.ahorroLibre >= 0 ? T.accent : T.neg }}>{x.ahorroLibre >= 0 ? "+" : ""}{eur(x.ahorroLibre)}</span></div>
-      </Panel>
-      <div style={{ display: "flex", gap: 12 }}>
-        <Tarjeta label="Ahorro objetivos" valor={eur(x.cuotaObjTotal) + "/m"} color={T.mid} sub={x.cuotaObjAutoTotal > 0 ? eur(x.cuotaObjAutoTotal) + " automatizado" : "manual"} />
-        <Tarjeta label="Plusvalía" valor={(gan >= 0 ? "+" : "") + eur(gan)} color={gan >= 0 ? T.accent : T.neg} sub={`de ${eur(x.invInvertido)}`} />
+          <button onClick={() => updP((pp) => { pp.anuales.push({ id: uid(), nombre: "", conceptos: [] }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "4px 0 2px" }}>Añadir bloque</button>
+        </GrupoPlan>
+        <GrupoPlan titulo="Objetivos" total={`${eur(P.objMes)}/mes`} abierto={!!ab.obj} onTog={() => tg("obj")}>
+          {p.objetivos.map((o) => {
+            const po = P.objs.find((x) => x.id === o.id);
+            const set = (campo) => (v) => updP((pp) => { pp.objetivos.find((y) => y.id === o.id)[campo] = v; });
+            return (
+              <div key={o.id} style={{ marginBottom: 12 }}>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+                  <Campo value={o.nombre} alinear="left" ph="Objetivo" onChange={set("nombre")} />
+                  <Del s={26} onClick={() => updP((pp) => { pp.objetivos = pp.objetivos.filter((y) => y.id !== o.id); })} />
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 10.5, marginBottom: 3 }}>Meta</Etiqueta><Campo value={o.meta} sufijo="€" ancho="100%" onChange={set("meta")} /></div>
+                  <div style={{ flex: 1 }}><Etiqueta style={{ fontSize: 10.5, marginBottom: 3 }}>A 1 de enero</Etiqueta><Campo value={o.ahorrado} sufijo="€" ancho="100%" onChange={set("ahorrado")} /></div>
+                  <div style={{ width: 62 }}><Etiqueta style={{ fontSize: 10.5, marginBottom: 3 }}>Meses</Etiqueta><Campo value={o.meses} ancho="100%" onChange={set("meses")} /></div>
+                </div>
+                {po && <div style={{ fontFamily: T.mono, fontSize: 11, color: T.dim, marginTop: 5 }}>{eur(po.cuota)}/mes · {eur(po.anio)} en {anioPlan}</div>}
+              </div>
+            );
+          })}
+          <button onClick={() => updP((pp) => { pp.objetivos.push({ id: uid(), nombre: "", meta: 0, ahorrado: 0, meses: 12, banco: p.bancoNomina || null, auto: false }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "4px 0 2px" }}>Añadir objetivo</button>
+        </GrupoPlan>
+      </Caja>
+
+      <div style={{ display: "flex", gap: 8, margin: "14px 0 8px" }}>
+        <BotonPill onClick={aplicar}>Aplicar a mis datos</BotonPill>
+      </div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <BotonPill tono="secundario" onClick={rehacer}>Rehacer</BotonPill>
+        <BotonPill tono="peligro" onClick={borrarPlan}>Borrar plan</BotonPill>
       </div>
     </>
   );
 }
 
+function Fila({ l, v, c, pad = "6px 0" }) { return <div style={{ display: "flex", justifyContent: "space-between", padding: pad, fontFamily: T.ui, fontSize: 12.5, color: T.mid }}><span style={{ paddingRight: 8 }}>{l}</span><span style={{ fontFamily: T.mono, color: c || T.mid, whiteSpace: "nowrap" }}>{v}</span></div>; }
+function Panel({ children, tono }) { return <div style={{ background: tono ? `${tono}0d` : T.panel, border: `1px solid ${tono ? tono + "33" : T.border}`, borderRadius: 16, padding: "16px 18px", marginBottom: 12, boxShadow: tono ? "none" : T.shadow }}>{children}</div>; }
 const __root = ReactDOM.createRoot(document.getElementById("root"));
 __root.render(React.createElement(App));
 window.__appMontada = true;

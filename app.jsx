@@ -6,15 +6,27 @@ const { useState, useEffect, useRef } = React;
 //  Empieza de cero · Tutorial · Reparto por banco · Cierre de mes
 // ============================================================
 
-const T = {
-  bg: "#FFFFFF", panel: "#FFFFFF",
+// Tema reactivo: oscuro premium (brand economizaLO) y claro cálido, según el sistema.
+const TEMA_OSCURO = {
+  bg: "#0A1410", panel: "#102019",
+  surface: "#15281F", surface2: "#1C3527",
+  border: "rgba(149,213,178,0.12)", line: "rgba(149,213,178,0.08)",
+  text: "#EAF3EC", mid: "#B7D4C0", dim: "#6E8B7A",
+  accent: "#74C69D", accentSoft: "#95D5B2", warn: "#E8A838", neg: "#E8765A",
+  shadow: "0 18px 50px rgba(0,0,0,0.35)",
+};
+const TEMA_CLARO = {
+  bg: "#F6F4F1", panel: "#FFFFFF",
   surface: "#FFFFFF", surface2: "#F1F3EF",
   border: "rgba(45,74,30,0.16)", line: "rgba(45,74,30,0.09)",
   text: "#1A1A18", mid: "#4C4C40", dim: "#8A8775",
   accent: "#2D5E3F", accentSoft: "#6A994E", warn: "#B8860B", neg: "#C0573E",
   shadow: "0 1px 3px rgba(20,30,15,0.06), 0 1px 2px rgba(20,30,15,0.04)",
-  serif: "'DM Serif Display', Georgia, serif", ui: "'Inter', system-ui, sans-serif", mono: "'JetBrains Mono', monospace",
 };
+const FUENTES = { serif: "'DM Serif Display', Georgia, serif", ui: "'Inter', system-ui, sans-serif", mono: "'JetBrains Mono', monospace" };
+const prefiereOscuro = () => { try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
+const T = { ...(prefiereOscuro() ? TEMA_OSCURO : TEMA_CLARO), ...FUENTES };
+function aplicarTema(dark) { Object.assign(T, dark ? TEMA_OSCURO : TEMA_CLARO); try { document.body.style.background = T.bg; } catch (e) {} }
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const eur = (v) => { const x = typeof v === "number" ? v : parseFloat(String(v == null ? 0 : v).replace(",", ".")); return (isNaN(x) ? 0 : Math.round(x)).toLocaleString("es-ES") + "€"; };
 let _uidSeq = 0;
@@ -64,7 +76,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v61-econ19";
+const APP_VERSION = "v62-econ20";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -239,10 +251,17 @@ function guardarDatos(dd) { try { localStorage.setItem(STORAGE_KEY, JSON.stringi
 
 function App() {
   const [d, setD] = useState(cargarDatos);
-  const [tab, setTab] = useState("datos");
+  const [tab, setTab] = useState("dinero");
   const [abiertos, setAbiertos] = useState({});
   const [ajustes, setAjustes] = useState(false);
   const [guia, setGuia] = useState(false);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    aplicarTema(prefiereOscuro());
+    let mq; const onChange = (e) => { aplicarTema(e.matches); setTick((t) => t + 1); };
+    try { mq = window.matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener ? mq.addEventListener("change", onChange) : mq.addListener(onChange); } catch (e) {}
+    return () => { try { mq && (mq.removeEventListener ? mq.removeEventListener("change", onChange) : mq.removeListener(onChange)); } catch (e) {} };
+  }, []);
   useEffect(() => { guardarDatos(d); }, [d]);
   const upd = (fn) => setD((prev) => { const c = JSON.parse(JSON.stringify(prev)); fn(c); return c; });
   const tog = (k) => setAbiertos((s) => ({ ...s, [k]: !s[k] }));
@@ -416,7 +435,7 @@ function App() {
               <button onClick={() => setGuia(false)} style={{ background: T.surface2, border: "none", borderRadius: 8, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon n="x" s={15} c={T.mid} /></button>
             </div>
 
-            <div style={{ fontFamily: T.ui, fontSize: 12, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}>economízalo separa tu dinero en tres vistas: en <b style={{ color: T.accent }}>Datos</b> defines tu situación una sola vez, en <b style={{ color: T.accent }}>Mes</b> haces el seguimiento del mes en curso y en <b style={{ color: T.accent }}>Resumen</b> lo lees todo calculado.</div>
+            <div style={{ fontFamily: T.ui, fontSize: 12, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}>economízalo tiene dos zonas: en <b style={{ color: T.accent }}>Tu dinero</b> defines y editas tu situación (bancos, inversiones, objetivos, gastos), y en <b style={{ color: T.accent }}>Simular</b> proyectas tu dinero y pruebas decisiones.</div>
 
             <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.text, textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 8px" }}>El ciclo de cada mes</div>
             {[["1", "Al cobrar, la pestaña Mes te dice cuánto transferir a cada banco (según el plan congelado al cerrar el mes anterior)."], ["2", "Durante el mes marcas lo que pagas: gastos, cuotas de objetivos (suman a su bolsa) y la provisión de anuales."], ["3", "Anota los gastos puntuales e ingresos extra que solo son de este mes."], ["4", "Al cerrar el mes, las cifras del momento se congelan como plan del mes siguiente y este pasa a ser el activo."]].map(([nq, txt]) => (
@@ -437,10 +456,10 @@ function App() {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 6, padding: "12px 16px 14px" }}>
-        {[{ id: "datos", ic: "datos", l: "Datos" }, { id: "mes", ic: "mes", l: "Mes" }, { id: "resumen", ic: "resumen", l: "Resumen" }].map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "11px 6px", borderRadius: 12, border: `1px solid ${tab === t.id ? T.accent + "55" : T.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: tab === t.id ? `${T.accent}12` : T.panel, fontFamily: T.ui, fontSize: 12.5, fontWeight: 700, color: tab === t.id ? T.accent : T.dim, boxShadow: tab === t.id ? "none" : T.shadow }}>
-            <Icon n={t.ic} s={16} c={tab === t.id ? T.accent : T.dim} /> {t.l}
+      <div style={{ display: "flex", gap: 6, padding: "10px 16px 14px" }}>
+        {[{ id: "dinero", ic: "banco", l: "Tu dinero" }, { id: "simular", ic: "resumen", l: "Simular" }].map((t) => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "12px 6px", borderRadius: 999, border: `1px solid ${tab === t.id ? "transparent" : T.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: tab === t.id ? T.accent : T.surface, fontFamily: T.ui, fontSize: 13, fontWeight: 700, color: tab === t.id ? (prefiereOscuro() ? "#0A1410" : "#fff") : T.dim, transition: "all 0.15s" }}>
+            <Icon n={t.ic} s={16} c={tab === t.id ? (prefiereOscuro() ? "#0A1410" : "#fff") : T.dim} /> {t.l}
           </button>
         ))}
       </div>
@@ -451,9 +470,9 @@ function App() {
           <div style={{ background: `${T.accent}0a`, border: `1px solid ${T.accent}33`, borderRadius: 16, padding: "18px", marginBottom: 14 }}>
             <div style={{ fontFamily: T.serif, fontSize: 22, color: T.text, marginBottom: 6 }}>Bienvenido a economízalo.</div>
             <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.mid, lineHeight: 1.6, marginBottom: 14 }}>
-              La idea es simple: en <b style={{ color: T.accent }}>Datos</b> defines tu dinero una sola vez; en <b style={{ color: T.accent }}>Mes</b> haces el seguimiento (repartes ingresos y marcas gastos); en <b style={{ color: T.accent }}>Resumen</b> lo ves todo calculado.
+              Dos zonas: en <b style={{ color: T.accent }}>Tu dinero</b> defines y editas tu situación (bancos, inversiones, objetivos y gastos); en <b style={{ color: T.accent }}>Simular</b> proyectas el futuro y pruebas decisiones.
             </div>
-            {[["1", "Añade tus bancos con su saldo real", "banco"], ["2", "Tus ingresos y gastos (fijos, variables, anuales)", "gasto"], ["3", "Tus objetivos de ahorro y criterios", "objetivo"], ["4", "Cada mes: reparte y marca lo que pagas", "mes"]].map(([nquot, txt, ic]) => (
+            {[["1", "Añade tus bancos con su saldo real", "banco"], ["2", "Tus inversiones y objetivos de ahorro", "objetivo"], ["3", "Tus gastos fijos y anuales", "gasto"], ["4", "Ajusta los criterios de cálculo", "criterios"]].map(([nquot, txt, ic]) => (
               <div key={nquot} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9 }}>
                 <div style={{ width: 22, height: 22, borderRadius: "50%", background: `${T.accent}18`, color: T.accent, fontFamily: T.mono, fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{nquot}</div>
                 <span style={{ fontFamily: T.ui, fontSize: 12, color: T.mid }}>{txt}</span>
@@ -467,8 +486,23 @@ function App() {
           </div>
         )}
 
-        {tab === "datos" && (
+        {tab === "dinero" && (
           <>
+            {!vacio && (
+              <div style={{ background: `linear-gradient(160deg, ${T.accent}14, ${T.surface})`, border: `1px solid ${T.border}`, borderRadius: 24, padding: "20px 20px 18px", marginBottom: 14, boxShadow: T.shadow }}>
+                <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>Patrimonio neto</div>
+                <div style={{ fontFamily: T.serif, fontSize: 40, lineHeight: 1.05, color: T.text, letterSpacing: "-0.5px" }}>{eur(patrimonio)}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+                  {[["Disponible", eur(disponiblePropio), T.accent], ["En bancos", eur(saldoTotal), T.text], ["Inversión", eur(invValor), T.text], ...(deudasTotal > 0 ? [["Deuda", eur(deudasTotal), T.neg]] : [])].map(([l, v, col], i) => (
+                    <div key={i} style={{ flex: 1, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 14, padding: "10px 8px" }}>
+                      <div style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 700, color: col }}>{v}</div>
+                      <div style={{ fontFamily: T.ui, fontSize: 9.5, color: T.dim, marginTop: 2 }}>{l}</div>
+                    </div>
+                  ))}
+                </div>
+                {compartidas.length > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 10 }}>Incluye {eur(compSaldoMio)} de cuentas compartidas (tu 50%).</div>}
+              </div>
+            )}
             {!mostrarTutorial && !vacio && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button onClick={cargarEjemplo} style={{ background: "none", border: "none", color: T.dim, fontFamily: T.ui, fontSize: 10.5, cursor: "pointer", textDecoration: "underline" }}>recargar ejemplo</button></div>}
             {!vacio && pendientes.length > 0 && (
               <div style={{ background: `${T.warn}0c`, border: `1px solid ${T.warn}40`, borderRadius: 12, padding: "11px 13px", marginBottom: 12 }}>
@@ -703,19 +737,8 @@ function App() {
               <AddBtn label="Añadir bloque anual" onClick={() => upd((c) => c.anuales.push({ id: uid(), nombre: "", conceptos: [] }))} />
             </Bloque>
 
-            <Bloque icon="casa" titulo="Patrimonio" sub={(d.inmuebles || []).length || (d.deudas || []).length ? `Inmuebles ${eur(inmueblesTotal)} · deuda hoy ${eur(deudasTotal)}` : "Inmuebles y deudas que se amortizan"} total={inmueblesTotal - deudasTotal} abierto={!!abiertos.pat} onTog={() => tog("pat")} vacio={!(d.inmuebles || []).length && !(d.deudas || []).length}>
-              {!(d.inmuebles || []).length && !(d.deudas || []).length && <Vacio txt="Añade el valor de tus inmuebles (suman al patrimonio) y tus deudas (restan). Con la cuota mensual, el saldo de la deuda baja solo cada mes." />}
-              <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.05em", margin: "2px 0 8px", display: "flex", alignItems: "center", gap: 6 }}><Icon n="casa" s={13} c={T.accent} /> Inmuebles</div>
-              {(d.inmuebles || []).map((i) => (
-                <div key={i.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                  <Campo value={i.nombre} alinear="left" ph="p. ej. Vivienda" onChange={(v) => upd((c) => { c.inmuebles.find((x) => x.id === i.id).nombre = v; })} />
-                  <div style={{ flex: 1 }} />
-                  <Campo value={i.valor} sufijo="€" ancho={110} onChange={(v) => upd((c) => { c.inmuebles.find((x) => x.id === i.id).valor = v; })} />
-                  <Del onClick={() => upd((c) => { c.inmuebles = c.inmuebles.filter((x) => x.id !== i.id); })} />
-                </div>
-              ))}
-              <button onClick={() => upd((c) => { c.inmuebles = c.inmuebles || []; c.inmuebles.push({ id: uid(), nombre: "", valor: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0", marginBottom: 12 }}>+ inmueble</button>
-              <div style={{ fontFamily: T.ui, fontSize: 11, fontWeight: 700, color: T.mid, textTransform: "uppercase", letterSpacing: "0.05em", margin: "2px 0 8px", display: "flex", alignItems: "center", gap: 6 }}><Icon n="deuda" s={13} c={T.neg} /> Deudas</div>
+            <Bloque icon="deuda" titulo="Deudas" sub={(d.deudas || []).length ? `Saldo hoy ${eur(deudasTotal)} · cuota ${eur(cuotasDeuda)}/mes` : "Préstamos con amortización francesa"} total={deudasTotal} abierto={!!abiertos.pat} onTog={() => tog("pat")} vacio={!(d.deudas || []).length}>
+              {!(d.deudas || []).length && <Vacio txt="Añade tus préstamos (capital, plazo, TIN y saldo actual). El saldo baja solo cada mes y la cuota calculada te confirma que los datos cuadran." />}
               {(d.deudas || []).map((x) => {
                 const a = analizarDeuda(x);
                 const hoy = saldoDeuda(x, d.mes);
@@ -761,46 +784,6 @@ function App() {
               {cuotasDeuda > 0 && <div style={{ fontFamily: T.ui, fontSize: 10, color: T.dim, marginTop: 6, lineHeight: 1.4 }}>El saldo baja solo cada mes según la cuota. Si la cuota ya está en tus gastos fijos, no la añadas dos veces.</div>}
             </Bloque>
 
-            <Bloque icon="carro" titulo="Presupuestos" sub={(d.presupuestos || []).length ? "Previsión de compras · incorpora a anuales" : "Prevé compras y pásalas a anuales"} abierto={!!abiertos.pre} onTog={() => tog("pre")} onCrit={() => irACriterio("critPre", "crit-pre")} vacio={!(d.presupuestos || []).length}>
-              {!(d.presupuestos || []).length && <Vacio txt="Crea un presupuesto (una compra prevista) con sus artículos. Al incorporarlo se crea un gasto anual redondeado." />}
-              {(d.presupuestos || []).map((p) => {
-                const tot = totalPresup(p); const incorp = red(tot, n(d.criterios.presRedondeo));
-                return (
-                  <div key={p.id} style={{ background: T.surface, border: `1px solid ${T.line}`, borderRadius: 12, padding: 12, marginBottom: 10 }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
-                      <Campo value={p.nombre} alinear="left" ph="Nombre (p. ej. Terraza)" onChange={(v) => upd((c) => { c.presupuestos.find((x) => x.id === p.id).nombre = v; })} />
-                      <div style={{ flex: 1 }} />
-                      <Del onClick={() => upd((c) => { c.presupuestos = c.presupuestos.filter((x) => x.id !== p.id); })} />
-                    </div>
-                    {p.articulos.map((ar) => (
-                      <div key={ar.id} style={{ background: T.surface2, borderRadius: 9, padding: 9, marginBottom: 7 }}>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 7 }}>
-                          <Campo value={ar.nombre} alinear="left" ph="Artículo" onChange={(v) => upd((c) => { c.presupuestos.find((x) => x.id === p.id).articulos.find((y) => y.id === ar.id).nombre = v; })} />
-                          <Del s={26} onClick={() => upd((c) => { const pp = c.presupuestos.find((x) => x.id === p.id); pp.articulos = pp.articulos.filter((y) => y.id !== ar.id); })} />
-                        </div>
-                        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-                          <div style={{ flex: 1 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Uds</div><Campo value={ar.uds} ancho="100%" onChange={(v) => upd((c) => { c.presupuestos.find((x) => x.id === p.id).articulos.find((y) => y.id === ar.id).uds = v; })} /></div>
-                          <span style={{ color: T.dim, paddingBottom: 7 }}>×</span>
-                          <div style={{ flex: 1.6 }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Precio/ud</div><Campo value={ar.precio} sufijo="€" ancho="100%" onChange={(v) => upd((c) => { c.presupuestos.find((x) => x.id === p.id).articulos.find((y) => y.id === ar.id).precio = v; })} /></div>
-                          <span style={{ color: T.dim, paddingBottom: 7 }}>=</span>
-                          <div style={{ textAlign: "right" }}><div style={{ fontFamily: T.ui, fontSize: 9, color: T.dim, textTransform: "uppercase", marginBottom: 3 }}>Total</div><div style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 700, color: T.text, paddingBottom: 5 }}>{eur(n(ar.uds) * n(ar.precio))}</div></div>
-                        </div>
-                      </div>
-                    ))}
-                    <button onClick={() => upd((c) => { c.presupuestos.find((x) => x.id === p.id).articulos.push({ id: uid(), nombre: "", uds: 1, precio: 0 }); })} style={{ background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: "4px 0" }}>+ artículo</button>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.line}`, marginTop: 6 }}>
-                      <span style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, flex: 1 }}>Imprevistos</span>
-                      <Campo value={p.imprevistos} sufijo="%" ancho={70} onChange={(v) => upd((c) => { c.presupuestos.find((x) => x.id === p.id).imprevistos = v; })} />
-                      <span style={{ fontFamily: T.mono, fontSize: 14, fontWeight: 700, color: T.text }}>{eur(tot)}</span>
-                    </div>
-                    <button onClick={() => upd((c) => { const bloque = { id: uid(), nombre: p.nombre || "Compra", conceptos: [{ id: uid(), nombre: p.nombre || "Compra", importe: incorp, pagos: [] }] }; c.anuales.push(bloque); c.presupuestos.find((x) => x.id === p.id).incorporado = true; })} style={{ width: "100%", marginTop: 4, background: `${T.accent}12`, border: `1px solid ${T.accent}44`, borderRadius: 9, padding: "9px", cursor: "pointer", color: T.accent, fontFamily: T.ui, fontSize: 12, fontWeight: 700 }}>
-                      {p.incorporado ? "Volver a incorporar" : "Incorporar a anuales"} ({eur(incorp)})
-                    </button>
-                  </div>
-                );
-              })}
-              <AddBtn label="Añadir presupuesto" onClick={() => upd((c) => { c.presupuestos = c.presupuestos || []; c.presupuestos.push({ id: uid(), nombre: "", articulos: [{ id: uid(), nombre: "", uds: 1, precio: 0 }], imprevistos: n(d.criterios.presImprevistos), incorporado: false }); })} />
-            </Bloque>
 
             <Bloque icon="criterios" titulo="Criterios" sub="Las reglas de cálculo, por áreas" abierto={!!abiertos.crit} onTog={() => tog("crit")}>
               <CritCard id="crit-nom" icon="ingreso" titulo="Nómina y reparto" afecta="Mes" desc="En qué banco cobras: de ahí salen las transferencias del mes" abierto={!!abiertos.critNom} onTog={() => tog("critNom")}>
@@ -839,17 +822,17 @@ function App() {
                 {d.criterios.autoAnual && !bancoAnualOk && <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.warn, padding: "2px 0 6px" }}>Elige a qué banco va la provisión para que se cree el gasto fijo.</div>}
                 <div style={{ fontFamily: T.ui, fontSize: 10.5, color: T.dim, padding: "4px 0 2px", lineHeight: 1.5 }}>Los objetivos se automatizan uno a uno desde su ficha (crean su bolsa y su gasto fijo).</div>
               </CritCard>
-              <CritCard id="crit-pre" icon="carro" titulo="Presupuestos" afecta="Presupuestos" desc="Valores por defecto al crear e incorporar presupuestos" abierto={!!abiertos.critPre} onTog={() => tog("critPre")}>
-                <CritFila titulo="Imprevistos por defecto" desc="Margen de un presupuesto nuevo"><Campo value={d.criterios.presImprevistos} sufijo="%" ancho={80} onChange={(v) => upd((c) => { c.criterios.presImprevistos = numf(v); })} /></CritFila>
-                <CritFila titulo="Redondeo al incorporar" desc="Al pasar a anuales"><Campo value={d.criterios.presRedondeo} sufijo="€" ancho={90} onChange={(v) => upd((c) => { c.criterios.presRedondeo = numf(v); })} /></CritFila>
-              </CritCard>
             </Bloque>
           </>
         )}
 
-        {tab === "mes" && <VistaMes {...{ d, upd, n, ingresoMes, totFijos, totVar, apartarAnual, ahorroLibre, fijosEfectivos, cuotaObjAutoTotal, nombreBanco, MESES }} />}
-
-        {tab === "resumen" && <Resumen {...{ patrimonio, saldoTotal, saldoPropio, reservasPropias, disponiblePropio, compartidas, compSaldoMio, compDispMio, reservasTotal, disponible, fondoEmergencia, mesesEmergencia: d.criterios.mesesEmergencia, totFijos, invValor, invInvertido, inmueblesTotal, deudasTotal, cuotasDeuda, deudasDetalle: (d.deudas || []).map((x) => ({ id: x.id, nombre: x.nombre || "deuda", saldo: saldoDeuda(x, d.mes), cuota: analizarDeuda(x).cuota })), ingresoMes, gastoCorriente, apartarAnual, cuotaObjTotal, cuotaObjAutoTotal, ahorroLibre, anualPendiente, mesesRest, mesLabel: mesNom(d.mes), reservaBolsa, extraFactor, bolsaLabel: bolsaSel ? bolsaSel.label : null, hayCompartidas, vacio }} />}
+        {tab === "simular" && (
+          <div style={{ textAlign: "center", padding: "50px 24px", color: T.dim }}>
+            <div style={{ width: 56, height: 56, borderRadius: 18, background: `${T.accent}14`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><Icon n="resumen" s={26} c={T.accent} /></div>
+            <div style={{ fontFamily: T.serif, fontSize: 22, color: T.text, marginBottom: 8 }}>Simular</div>
+            <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, lineHeight: 1.6, maxWidth: 300, margin: "0 auto" }}>Aquí verás la proyección de tu dinero mes a mes y podrás probar escenarios "¿y si?" para decidir mejor. Lo activamos en la siguiente fase.</div>
+          </div>
+        )}
       </div>
     </div>
   );

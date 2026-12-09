@@ -83,7 +83,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v65-econ23";
+const APP_VERSION = "v66-econ24";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -977,28 +977,34 @@ function mesesParaSaldar(S, tin, cuota) {
 function SimExtra({ d, ctx }) {
   const bancoDef = (d.bancos.find((b) => b.id === d.criterios.bancoNomina) || d.bancos.find((b) => !b.compartida) || d.bancos[0] || {}).id || "";
   const pagas = d.criterios.pagasExtra || [];
-  const [origen, setOrigen] = useState("puntual");
-  const [bancoOrigen, setBancoOrigen] = useState(bancoDef);
-  const [importe, setImporte] = useState("2000");
+  // El ingreso extra puede estar formado por varios ingresos, cada uno con su origen y su banco de entrada
+  const [lineas, setLineas] = useState(() => [{ id: uid(), origen: "puntual", nombre: "", importe: "2000", banco: bancoDef }]);
   const [rent, setRent] = useState("5");
   const [manual, setManual] = useState({});
-  const X = Math.max(0, numf(importe));
+  const X = lineas.reduce((a, l) => a + Math.max(0, numf(l.importe)), 0);
   const r = numf(rent);
   const nomBanco = (id) => ctx.nombreBanco(id);
-
-  // Origen: una paga extra configurada lleva una parte ya comprometida con los gastos anuales
-  const paga = pagas.find((pe) => pe.id === origen) || null;
+  const bancoPrincipal = (lineas[0] && lineas[0].banco) || bancoDef;
   const anioAct = anioDe(d.mes);
-  const pagaCuenta = paga && (d.provisionExtra || {})[paga.id + "@" + anioAct] == null && anioAct * 12 + (((numf(paga.mes) % 12) + 12) % 12) >= d.mes;
-  const compromiso = paga ? numf(paga.bruto) * (numf(d.criterios.proExtraPct) / 100) : 0;
-  const elegirOrigen = (v) => { setOrigen(v); setManual({}); const pe = pagas.find((x) => x.id === v); if (pe) setImporte(String(Math.round(numf(pe.bruto)))); };
+  // Pagas extra incluidas (cada una cuenta una vez): su parte ya estaba prevista para los anuales
+  const pagasIncl = pagas.filter((pe) => lineas.some((l) => l.origen === pe.id));
+  const cuentaEnPrevision = (pe) => (d.provisionExtra || {})[pe.id + "@" + anioAct] == null && anioAct * 12 + (((numf(pe.mes) % 12) + 12) % 12) >= d.mes;
+  const compromiso = pagasIncl.filter(cuentaEnPrevision).reduce((a, pe) => a + numf(pe.bruto) * (numf(d.criterios.proExtraPct) / 100), 0);
+  const hayPaga = pagasIncl.length > 0;
+  const setLinea = (id, campo, v) => setLineas((ls) => ls.map((l) => {
+    if (l.id !== id) return l;
+    const nl = { ...l, [campo]: v };
+    if (campo === "origen") { const pe = pagas.find((x) => x.id === v); if (pe) { nl.importe = String(Math.round(numf(pe.bruto))); nl.nombre = ""; } }
+    return nl;
+  }));
+  const anadirLinea = () => setLineas((ls) => [...ls, { id: uid(), origen: "puntual", nombre: "", importe: "0", banco: bancoPrincipal }]);
 
   // Huecos
   const huecoFondo = Math.max(0, -ctx.disponiblePropio);
   // Lo que de verdad falta para los anuales, sin contar la parte de esta paga (que es justo lo que se reparte aquí)
-  const otrasExtras = Math.max(0, ctx.extrasFuturas - (pagaCuenta ? compromiso : 0));
+  const otrasExtras = Math.max(0, ctx.extrasFuturas - compromiso);
   const huecoAnualesBase = Math.max(0, ctx.anualPendiente - ctx.reservaBolsa - otrasExtras);
-  const previsto = pagaCuenta ? Math.min(compromiso, huecoAnualesBase) : 0;
+  const previsto = Math.min(compromiso, huecoAnualesBase);
   const bancoDeBolsa = (rid) => (d.bancos.find((b) => (b.reservas || []).some((x) => x.id === rid)) || {}).id || null;
   const bancoAnuales = bancoDeBolsa(d.criterios.proBolsa) || d.criterios.autoAnualBanco || null;
   const bolsaAnuales = ctx.todasBolsas.find((x) => x.id === d.criterios.proBolsa);
@@ -1016,14 +1022,15 @@ function SimExtra({ d, ctx }) {
     inversion: { nombre: "Inversión", color: T.sCiruela },
   };
   const rowAnuales = { key: "anuales", g: "anuales", sec: "Prioridades", nombre: "Gastos anuales", banco: bancoAnuales, hueco: huecoAnualesBase, sug: true, extraSub: bolsaAnuales ? bolsaAnuales.label : null };
-  const rowFondo = { key: "fondo", g: "fondo", sec: "Prioridades", nombre: "Fondo de emergencia", banco: d.criterios.fondoBanco || bancoOrigen, hueco: huecoFondo, sug: true };
+  const rowFondo = { key: "fondo", g: "fondo", sec: "Prioridades", nombre: "Fondo de emergencia", banco: d.criterios.fondoBanco || bancoPrincipal, hueco: huecoFondo, sug: true };
   const destinos = [
-    { key: "gastar", g: "gastar", sec: "", nombre: "Para gastar", banco: bancoOrigen, hueco: 0, sug: false },
-    ...(paga ? [rowAnuales, rowFondo] : [rowFondo, rowAnuales]),
+    { key: "gastar", g: "gastar", sec: "", nombre: "Para gastar", banco: null, hueco: 0, sug: false },
+    ...(hayPaga ? [rowAnuales, rowFondo] : [rowFondo, rowAnuales]),
     ...deudas.filter((z) => numf(z.x.tin) > r).map((z) => ({ key: "deuda-" + z.x.id, g: "deuda", sec: "Prioridades", nombre: z.x.nombre || "Deuda", banco: null, hueco: z.S, z, sug: true })),
     ...objs.map((o) => ({ key: "obj-" + o.id, g: "ahorro", sec: "Objetivos y bolsas", nombre: o.nombre || "Objetivo", banco: o.banco, hueco: Math.max(0, numf(o.meta) - numf(o.ahorrado)), o, sug: true })),
     ...d.bancos.flatMap((b) => (b.reservas || []).filter((x) => x.id !== d.criterios.proBolsa).map((x) => ({ key: "bolsa-" + x.id, g: "ahorro", sec: "Objetivos y bolsas", nombre: x.nombre || "Bolsa", banco: b.id, hueco: 0, sug: false, bolsa: x }))),
-    ...d.bancos.filter((b) => b.compartida).map((b) => ({ key: "comun-" + b.id, g: "comun", sec: "Cuentas comunes", nombre: b.nombre || "Cuenta común", banco: b.id, hueco: 0, sug: false, comun: true })),
+    // Lo que entra en una cuenta común se queda en ella por defecto (es dinero compartido)
+    ...d.bancos.filter((b) => b.compartida).map((b) => { const ent = lineas.filter((l) => l.banco === b.id).reduce((a, l) => a + Math.max(0, numf(l.importe)), 0); return { key: "comun-" + b.id, g: "comun", sec: "Cuentas comunes", nombre: b.nombre || "Cuenta común", banco: b.id, hueco: ent, sug: ent > 0, comun: true }; }),
     ...deudas.filter((z) => numf(z.x.tin) <= r).map((z) => ({ key: "deuda-" + z.x.id, g: "deuda", sec: "Otros", nombre: z.x.nombre || "Deuda", banco: null, hueco: z.S, z, sug: false })),
     { key: "inversion", g: "inversion", sec: "Otros", nombre: "Inversión", banco: null, hueco: Infinity, sug: true },
   ];
@@ -1031,7 +1038,8 @@ function SimExtra({ d, ctx }) {
   // Sugerencia: respeta lo fijado a mano y reparte el resto por prioridad
   const sugerido = {};
   let resto = X - destinos.reduce((a, ds) => a + (manual[ds.key] != null ? Math.max(0, numf(manual[ds.key])) : 0), 0);
-  destinos.forEach((ds) => { if (manual[ds.key] != null) return; const v = ds.sug ? Math.min(Math.max(0, resto), ds.hueco) : 0; sugerido[ds.key] = v; resto -= v; });
+  const ordenSug = [...destinos.filter((ds) => ds.comun && ds.sug), ...destinos.filter((ds) => !(ds.comun && ds.sug))];
+  ordenSug.forEach((ds) => { if (manual[ds.key] != null) return; const v = ds.sug ? Math.min(Math.max(0, resto), ds.hueco) : 0; sugerido[ds.key] = v; resto -= v; });
   const val = (k) => (manual[k] != null ? Math.max(0, numf(manual[k])) : sugerido[k] || 0);
   const asignado = destinos.reduce((a, ds) => a + val(ds.key), 0);
   const dif = X - asignado;
@@ -1045,7 +1053,7 @@ function SimExtra({ d, ctx }) {
     if (ds.key === "fondo") return con(ds.hueco <= 0 ? "Ya cubierto" : v >= ds.hueco ? "Queda cubierto" : `Faltan ${eur(ds.hueco - v)}`);
     if (ds.key === "anuales") {
       const nuevo = red(Math.max(0, ds.hueco - v) / ctx.mesesRest, ctx.proRedondeo);
-      const base = previsto > 0 ? `Previsto de esta paga: ${eur(previsto)} · ` : "";
+      const base = previsto > 0 ? `Previsto de ${pagasIncl.length > 1 ? "las pagas" : "la paga"}: ${eur(previsto)} · ` : "";
       return con(`${base}apartado mensual ${eur(ctx.apartarAnual)} → ${eur(nuevo)}`);
     }
     if (ds.z) {
@@ -1068,32 +1076,47 @@ function SimExtra({ d, ctx }) {
     return null;
   };
 
-  // Movimientos desde el banco de entrada
-  const movs = {};
-  let seQueda = 0;
+  // Movimientos: transferencias netas entre bancos según dónde entra cada ingreso y dónde está cada destino
+  const entra = {};
+  lineas.forEach((l) => { const b = l.banco || bancoPrincipal; entra[b] = (entra[b] || 0) + Math.max(0, numf(l.importe)); });
+  const necesita = {}; const sinBanco = [];
   destinos.forEach((ds) => {
     const v = val(ds.key); if (v <= 0) return;
-    if (ds.z) { movs["pago-" + ds.key] = { txt: `Amortizar ${ds.nombre}`, v }; return; }
-    if (ds.key === "inversion") { movs.inv = { txt: "A inversión", v }; return; }
-    const b = ds.banco || bancoOrigen;
-    if (b === bancoOrigen) { seQueda += v; return; }
-    movs["b-" + b] = { txt: `A ${nomBanco(b)}`, v: (movs["b-" + b] ? movs["b-" + b].v : 0) + v };
+    if (ds.z) sinBanco.push({ v, txt: (b) => `Amortizar ${ds.nombre} · desde ${nomBanco(b)}` });
+    else if (ds.key === "inversion") sinBanco.push({ v, txt: (b) => `Invertir · desde ${nomBanco(b)}` });
+    else if (ds.key === "gastar") sinBanco.push({ v, txt: (b) => `Para gastar · en ${nomBanco(b)}` });
+    else { const b = ds.banco || bancoPrincipal; necesita[b] = (necesita[b] || 0) + v; }
   });
-  const listaMovs = Object.values(movs).sort((a, b) => b.v - a.v);
+  const sobra = {}, falta = {};
+  [...new Set([...Object.keys(entra), ...Object.keys(necesita)])].forEach((b) => { const s = (entra[b] || 0) - (necesita[b] || 0); if (s > 0.5) sobra[b] = s; else if (s < -0.5) falta[b] = -s; });
+  const listaMovs = [];
+  const esComun = (id) => !!(d.bancos.find((x) => x.id === id) || {}).compartida;
+  // Se tira primero de las cuentas propias; la cuenta común, al final
+  const tomar = (v, txt) => { let q = v; Object.keys(sobra).sort((a, b) => esComun(a) - esComun(b) || sobra[b] - sobra[a]).forEach((b) => { if (q <= 0.5) return; const t = Math.min(q, sobra[b]); if (t <= 0.5) return; sobra[b] -= t; q -= t; listaMovs.push({ txt: txt(b), v: t }); }); };
+  Object.keys(falta).sort((a, b) => falta[b] - falta[a]).forEach((dest) => tomar(falta[dest], (b) => `${nomBanco(b)} → ${nomBanco(dest)}`));
+  sinBanco.forEach((x) => tomar(x.v, x.txt));
+  const libres = Object.entries(sobra).filter(([, v]) => v > 0.5);
 
   let secPrevia = null;
   return (
     <>
       <Caja>
         <Etiqueta>Ingreso extra</Etiqueta>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 6, borderBottom: `1px solid ${T.border}`, paddingBottom: 6 }}>
-          <input aria-label="Importe del ingreso extra" value={importe} onChange={(e) => setImporte(e.target.value)} inputMode="decimal" style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: T.text, fontFamily: T.serif, fontSize: 40, lineHeight: 1.1, padding: 0 }} />
-          <span style={{ fontFamily: T.serif, fontSize: 28, color: T.dim }}>€</span>
-        </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><Etiqueta style={{ fontSize: 11 }}>Origen</Etiqueta><Sel value={origen} onChange={elegirOrigen} ancho="100%" opciones={[{ v: "puntual", l: "Ingreso puntual" }, ...pagas.map((pe) => ({ v: pe.id, l: pe.nombre || "Paga extra" }))]} /></div>
-          <div style={{ flex: 1, minWidth: 0 }}><Etiqueta style={{ fontSize: 11 }}>Entra en</Etiqueta><Sel value={bancoOrigen} onChange={(v) => setBancoOrigen(v)} ancho="100%" opciones={d.bancos.map((b) => ({ v: b.id, l: b.nombre || "Banco" }))} /></div>
-        </div>
+        <div style={{ fontFamily: T.serif, fontSize: 40, lineHeight: 1.1, color: T.text, marginBottom: 6 }}>{eur(X)}</div>
+        {lineas.map((l) => (
+          <div key={l.id} style={{ padding: "10px 0", borderTop: `1px solid ${T.line}` }}>
+            <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+              <div style={{ flex: l.origen === "puntual" ? "0 0 128px" : 1, minWidth: 0 }}><Sel value={l.origen} onChange={(v) => setLinea(l.id, "origen", v)} ancho="100%" opciones={[{ v: "puntual", l: "Otro ingreso" }, ...pagas.map((pe) => ({ v: pe.id, l: pe.nombre || "Paga extra" }))]} /></div>
+              {l.origen === "puntual" && <div style={{ flex: 1, minWidth: 0 }}><Campo value={l.nombre} alinear="left" ph="Concepto" ancho="100%" onChange={(v) => setLinea(l.id, "nombre", v)} /></div>}
+              {lineas.length > 1 && <Del s={26} onClick={() => setLineas((ls) => ls.filter((x) => x.id !== l.id))} />}
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ flex: 1, minWidth: 0 }}><Campo value={l.importe} sufijo="€" ancho="100%" onChange={(v) => setLinea(l.id, "importe", v)} /></div>
+              <div style={{ flex: 1, minWidth: 0 }}><Sel value={l.banco} onChange={(v) => setLinea(l.id, "banco", v)} ancho="100%" opciones={d.bancos.map((b) => ({ v: b.id, l: "Entra en " + (b.nombre || "banco") }))} /></div>
+            </div>
+          </div>
+        ))}
+        <button onClick={anadirLinea} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "6px 0 2px" }}><Icon n="plus" s={14} c={T.accent} /> Añadir ingreso</button>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
           <span style={{ fontFamily: T.ui, fontSize: 12, color: T.dim }}>Rentabilidad esperada al invertir</span>
           <Campo value={rent} sufijo="%" ancho={84} onChange={(v) => setRent(v)} />
@@ -1122,9 +1145,10 @@ function SimExtra({ d, ctx }) {
 
       {X > 0 && (
         <Caja>
-          <div style={{ fontFamily: T.serif, fontSize: 20, color: T.text, marginBottom: 4 }}>Desde {nomBanco(bancoOrigen)}</div>
+          <div style={{ fontFamily: T.serif, fontSize: 20, color: T.text, marginBottom: 4 }}>Movimientos</div>
+          {listaMovs.length === 0 && libres.length === 0 && <div style={{ fontFamily: T.ui, fontSize: 12.5, color: T.dim, padding: "8px 0" }}>Todo se queda en el banco donde entra.</div>}
           {listaMovs.map((m, i) => <FilaLeyenda key={i} color={null} nombre={m.txt} valor={eur(m.v)} />)}
-          <FilaLeyenda color={null} nombre="Se queda" valor={eur(seQueda + Math.max(0, dif))} />
+          {libres.map(([b, v]) => <FilaLeyenda key={"l" + b} color={null} nombre={`Sin destino · en ${nomBanco(b)}`} valor={eur(v)} />)}
         </Caja>
       )}
       <div style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, textAlign: "center", padding: "2px 12px 8px", lineHeight: 1.5 }}>Simulación. No cambia tus datos.</div>

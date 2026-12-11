@@ -83,7 +83,7 @@ const TIPOS_ACTIVO = {
   bono:   { label: "Bono",   color: "#6A4C93", icono: "📜" },
 };
 const TIPOS_UNIDADES = ["etf", "accion", "cripto"]; // se introducen por cantidad × precio; fondo/bono por importe directo
-const APP_VERSION = "v66-econ24";
+const APP_VERSION = "v67-econ25";
 const nuevoMes = () => new Date().getFullYear() * 12 + new Date().getMonth();
 const mesNom = (m) => MESES[((Math.round(m) % 12) + 12) % 12];
 const anioDe = (m) => Math.floor(m / 12);
@@ -974,17 +974,37 @@ function mesesParaSaldar(S, tin, cuota) {
   const arg = 1 - (S * i) / cuota;
   return arg > 0 ? -Math.log(arg) / Math.log(1 + i) : Infinity;
 }
-function SimExtra({ d, ctx }) {
+function SimExtra({ d, upd, ctx }) {
   const bancoDef = (d.bancos.find((b) => b.id === d.criterios.bancoNomina) || d.bancos.find((b) => !b.compartida) || d.bancos[0] || {}).id || "";
   const pagas = d.criterios.pagasExtra || [];
   // El ingreso extra puede estar formado por varios ingresos, cada uno con su origen y su banco de entrada
-  const [lineas, setLineas] = useState(() => [{ id: uid(), origen: "puntual", nombre: "", importe: "2000", banco: bancoDef }]);
-  const [rent, setRent] = useState("5");
-  const [manual, setManual] = useState({});
+  // El borrador vive en tus datos (no se pierde al cambiar de pestaña); las simulaciones guardadas, en d.simsExtra
+  const se = d.simExtra || { id: null, nombre: "", lineas: [{ id: "l0", origen: "puntual", nombre: "", importe: "2000", banco: bancoDef }], manual: {} };
+  const guardadas = d.simsExtra || [];
+  const { lineas, manual } = se;
+  const editarSE = (fn) => upd((c) => { if (!c.simExtra) c.simExtra = clonar(se); fn(c.simExtra); });
+  const setLineas = (fn) => editarSE((s) => { s.lineas = fn(s.lineas); });
+  const setManual = (fn) => editarSE((s) => { s.manual = typeof fn === "function" ? fn(s.manual || {}) : fn; });
   const X = lineas.reduce((a, l) => a + Math.max(0, numf(l.importe)), 0);
-  const r = numf(rent);
+  const firma = (s) => JSON.stringify({ n: s.nombre || "", l: s.lineas, m: s.manual || {} });
+  const abierta = se.id ? guardadas.find((g) => g.id === se.id) : null;
+  const cambios = !abierta || firma(abierta) !== firma(se);
+  const hoyTxt = () => { const t = new Date(); return t.getDate() + " " + MESES[t.getMonth()].toLowerCase() + " " + t.getFullYear(); };
+  const guardar = () => upd((c) => {
+    const s = clonar(c.simExtra || se);
+    if (!s.nombre) s.nombre = "Simulación " + hoyTxt();
+    c.simsExtra = c.simsExtra || [];
+    const i = s.id ? c.simsExtra.findIndex((g) => g.id === s.id) : -1;
+    if (i >= 0) c.simsExtra[i] = { ...s, fecha: hoyTxt() };
+    else { s.id = uid(); c.simsExtra.unshift({ ...s, fecha: hoyTxt() }); }
+    c.simExtra = s;
+  });
+  const abrir = (g) => { if (cambios && X > 0 && !confirm("Hay cambios sin guardar en esta simulación. ¿Abrir otra igualmente?")) return; upd((c) => { c.simExtra = clonar({ id: g.id, nombre: g.nombre, lineas: g.lineas, manual: g.manual || {} }); }); };
+  const nueva = () => { if (cambios && X > 0 && !confirm("Hay cambios sin guardar. ¿Empezar una simulación nueva?")) return; upd((c) => { c.simExtra = { id: null, nombre: "", lineas: [{ id: uid(), origen: "puntual", nombre: "", importe: "0", banco: bancoDef }], manual: {} }; }); };
+  const borrarGuardada = (g) => { if (!confirm(`¿Borrar "${g.nombre}"?`)) return; upd((c) => { c.simsExtra = (c.simsExtra || []).filter((x) => x.id !== g.id); if (c.simExtra && c.simExtra.id === g.id) c.simExtra.id = null; }); };
   const nomBanco = (id) => ctx.nombreBanco(id);
-  const bancoPrincipal = (lineas[0] && lineas[0].banco) || bancoDef;
+  const bancoOk = (id) => (d.bancos.some((b) => b.id === id) ? id : bancoDef); // por si se borró un banco usado en una simulación
+  const bancoPrincipal = bancoOk(lineas[0] && lineas[0].banco);
   const anioAct = anioDe(d.mes);
   // Pagas extra incluidas (cada una cuenta una vez): su parte ya estaba prevista para los anuales
   const pagasIncl = pagas.filter((pe) => lineas.some((l) => l.origen === pe.id));
@@ -1026,13 +1046,12 @@ function SimExtra({ d, ctx }) {
   const destinos = [
     { key: "gastar", g: "gastar", sec: "", nombre: "Para gastar", banco: null, hueco: 0, sug: false },
     ...(hayPaga ? [rowAnuales, rowFondo] : [rowFondo, rowAnuales]),
-    ...deudas.filter((z) => numf(z.x.tin) > r).map((z) => ({ key: "deuda-" + z.x.id, g: "deuda", sec: "Prioridades", nombre: z.x.nombre || "Deuda", banco: null, hueco: z.S, z, sug: true })),
     ...objs.map((o) => ({ key: "obj-" + o.id, g: "ahorro", sec: "Objetivos y bolsas", nombre: o.nombre || "Objetivo", banco: o.banco, hueco: Math.max(0, numf(o.meta) - numf(o.ahorrado)), o, sug: true })),
     ...d.bancos.flatMap((b) => (b.reservas || []).filter((x) => x.id !== d.criterios.proBolsa).map((x) => ({ key: "bolsa-" + x.id, g: "ahorro", sec: "Objetivos y bolsas", nombre: x.nombre || "Bolsa", banco: b.id, hueco: 0, sug: false, bolsa: x }))),
     // Lo que entra en una cuenta común se queda en ella por defecto (es dinero compartido)
     ...d.bancos.filter((b) => b.compartida).map((b) => { const ent = lineas.filter((l) => l.banco === b.id).reduce((a, l) => a + Math.max(0, numf(l.importe)), 0); return { key: "comun-" + b.id, g: "comun", sec: "Cuentas comunes", nombre: b.nombre || "Cuenta común", banco: b.id, hueco: ent, sug: ent > 0, comun: true }; }),
-    ...deudas.filter((z) => numf(z.x.tin) <= r).map((z) => ({ key: "deuda-" + z.x.id, g: "deuda", sec: "Otros", nombre: z.x.nombre || "Deuda", banco: null, hueco: z.S, z, sug: false })),
-    { key: "inversion", g: "inversion", sec: "Otros", nombre: "Inversión", banco: null, hueco: Infinity, sug: true },
+    ...deudas.map((z) => ({ key: "deuda-" + z.x.id, g: "deuda", sec: "Deudas", nombre: z.x.nombre || "Deuda", banco: null, hueco: z.S, z, sug: false })),
+    { key: "inversion", g: "inversion", sec: "Resto", nombre: "Inversión", banco: null, hueco: Infinity, sug: true },
   ];
 
   // Sugerencia: respeta lo fijado a mano y reparte el resto por prioridad
@@ -1061,8 +1080,7 @@ function SimExtra({ d, ctx }) {
       if (v <= 0 || !isFinite(n0)) return `TIN ${numf(ds.z.x.tin)}% · quedan ${isFinite(n0) ? Math.round(n0) : "—"} cuotas`;
       const n1 = mesesParaSaldar(S - v, ds.z.x.tin, a.cuota);
       const ahorro = a.cuota * n0 - (a.cuota * n1 + v);
-      const inv = v * (Math.pow(1 + r / 100, n0 / 12) - 1);
-      return `${Math.round(n0 - n1)} cuotas menos · ${eur(ahorro)} menos de intereses · invertido ≈ +${eur(inv)}`;
+      return `${Math.round(n0 - n1)} cuotas menos · ${eur(ahorro)} menos de intereses`;
     }
     if (ds.o) {
       const meses = Math.max(1, numf(ds.o.meses));
@@ -1072,13 +1090,12 @@ function SimExtra({ d, ctx }) {
     }
     if (ds.bolsa) return con(`${eur(numf(ds.bolsa.importe))}${v > 0 ? ` → ${eur(numf(ds.bolsa.importe) + v)}` : ""}`);
     if (ds.comun) return v > 0 ? `Tu parte +${eur(v / 2)}` : "Compartida";
-    if (ds.key === "inversion") return v > 0 ? `≈ +${eur(v * (Math.pow(1 + r / 100, 10) - 1))} en 10 años al ${r}%` : null;
     return null;
   };
 
   // Movimientos: transferencias netas entre bancos según dónde entra cada ingreso y dónde está cada destino
   const entra = {};
-  lineas.forEach((l) => { const b = l.banco || bancoPrincipal; entra[b] = (entra[b] || 0) + Math.max(0, numf(l.importe)); });
+  lineas.forEach((l) => { const b = bancoOk(l.banco); entra[b] = (entra[b] || 0) + Math.max(0, numf(l.importe)); });
   const necesita = {}; const sinBanco = [];
   destinos.forEach((ds) => {
     const v = val(ds.key); if (v <= 0) return;
@@ -1100,8 +1117,30 @@ function SimExtra({ d, ctx }) {
   let secPrevia = null;
   return (
     <>
+      {guardadas.length > 0 && (
+        <Caja pad="12px 18px 6px">
+          <Etiqueta style={{ marginBottom: 2 }}>Guardadas</Etiqueta>
+          {guardadas.map((g) => {
+            const tot = (g.lineas || []).reduce((a, l) => a + Math.max(0, numf(l.importe)), 0);
+            const act = se.id === g.id;
+            return (
+              <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 8, borderTop: `1px solid ${T.line}` }}>
+                <button onClick={() => !act && abrir(g)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", padding: "10px 0", cursor: act ? "default" : "pointer", textAlign: "left" }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 99, background: act ? T.accent : "transparent", flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontFamily: T.ui, fontSize: 13, fontWeight: act ? 600 : 400, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.nombre}</span>
+                    <span style={{ display: "block", fontFamily: T.ui, fontSize: 11, color: T.dim, marginTop: 1 }}>{g.fecha}</span>
+                  </span>
+                  <span style={{ fontFamily: T.mono, fontSize: 13, color: T.mid }}>{eur(tot)}</span>
+                </button>
+                <Del s={26} onClick={() => borrarGuardada(g)} />
+              </div>
+            );
+          })}
+        </Caja>
+      )}
       <Caja>
-        <Etiqueta>Ingreso extra</Etiqueta>
+        <input aria-label="Nombre de la simulación" value={se.nombre} placeholder="Nombre de la simulación" onChange={(e) => editarSE((s) => { s.nombre = e.target.value; })} style={{ width: "100%", boxSizing: "border-box", background: "transparent", border: "none", outline: "none", padding: 0, marginBottom: 2, color: T.mid, fontFamily: T.ui, fontSize: 13, fontWeight: 600 }} />
         <div style={{ fontFamily: T.serif, fontSize: 40, lineHeight: 1.1, color: T.text, marginBottom: 6 }}>{eur(X)}</div>
         {lineas.map((l) => (
           <div key={l.id} style={{ padding: "10px 0", borderTop: `1px solid ${T.line}` }}>
@@ -1112,15 +1151,11 @@ function SimExtra({ d, ctx }) {
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}><Campo value={l.importe} sufijo="€" ancho="100%" onChange={(v) => setLinea(l.id, "importe", v)} /></div>
-              <div style={{ flex: 1, minWidth: 0 }}><Sel value={l.banco} onChange={(v) => setLinea(l.id, "banco", v)} ancho="100%" opciones={d.bancos.map((b) => ({ v: b.id, l: "Entra en " + (b.nombre || "banco") }))} /></div>
+              <div style={{ flex: 1, minWidth: 0 }}><Sel value={bancoOk(l.banco)} onChange={(v) => setLinea(l.id, "banco", v)} ancho="100%" opciones={d.bancos.map((b) => ({ v: b.id, l: "Entra en " + (b.nombre || "banco") }))} /></div>
             </div>
           </div>
         ))}
         <button onClick={anadirLinea} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: T.accent, fontFamily: T.ui, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "6px 0 2px" }}><Icon n="plus" s={14} c={T.accent} /> Añadir ingreso</button>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-          <span style={{ fontFamily: T.ui, fontSize: 12, color: T.dim }}>Rentabilidad esperada al invertir</span>
-          <Campo value={rent} sufijo="%" ancho={84} onChange={(v) => setRent(v)} />
-        </div>
       </Caja>
 
       <Caja>
@@ -1151,7 +1186,13 @@ function SimExtra({ d, ctx }) {
           {libres.map(([b, v]) => <FilaLeyenda key={"l" + b} color={null} nombre={`Sin destino · en ${nomBanco(b)}`} valor={eur(v)} />)}
         </Caja>
       )}
-      <div style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, textAlign: "center", padding: "2px 12px 8px", lineHeight: 1.5 }}>Simulación. No cambia tus datos.</div>
+      <div style={{ display: "flex", gap: 8, margin: "12px 0 8px" }}>
+        {abierta && !cambios
+          ? <BotonPill tono="secundario" onClick={() => {}}>Guardada</BotonPill>
+          : <BotonPill onClick={guardar}>{abierta ? "Guardar cambios" : "Guardar simulación"}</BotonPill>}
+        <BotonPill tono="secundario" onClick={nueva}>Nueva</BotonPill>
+      </div>
+      <div style={{ fontFamily: T.ui, fontSize: 11, color: T.dim, textAlign: "center", padding: "2px 12px 8px", lineHeight: 1.5 }}>Simular no cambia tus datos.</div>
     </>
   );
 }
